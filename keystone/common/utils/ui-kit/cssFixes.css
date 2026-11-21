@@ -1,3 +1,0 @@
-html {
-  overflow: auto !important; /* fixed rendering keystone pages inside styleguidist with no affecting scroll behaviour */
-}
