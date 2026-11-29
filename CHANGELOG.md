@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of the panel empty. The canvas and the layout are unchanged; only the opening view
   (`board/open-view.ts`, `board/useZoomPan.ts`) reads the content span (`Graph.content`).
   A drawing wider than the panel still fits by width and scrolls vertically.
-
+- `@md-code/utils` `^0.0.3`.
 ## [0.0.3] - 2026-11-29
 
 ### Fixed

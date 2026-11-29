@@ -141,7 +141,7 @@
 	"license": "Apache-2.0",
 	"dependencies": {
 		"@md-code/components": "^0.0.2",
-		"@md-code/utils": "^0.0.2",
+		"@md-code/utils": "^0.0.3",
 		"@md-code/styles": "^0.0.1"
 	},
 	"devDependencies": {
