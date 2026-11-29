@@ -140,16 +140,16 @@
 	"author": "",
 	"license": "Apache-2.0",
 	"dependencies": {
-		"@md-code/components": "^0.0.3",
-		"@md-code/utils": "^0.0.3",
-		"@md-code/styles": "^0.0.1"
+		"@md-code/components": "workspace:^",
+		"@md-code/utils": "workspace:^",
+		"@md-code/styles": "workspace:^"
 	},
 	"devDependencies": {
 		"@changesets/cli": "^2.27.0",
 		"@eslint/eslintrc": "^3.3.0",
 		"@eslint/js": "^9.9.1",
-		"@md-code/components": "^0.0.3",
-		"@md-code/config": "^0.0.1",
+		"@md-code/components": "workspace:^",
+		"@md-code/config": "workspace:^",
 		"@testing-library/react": "^16.3.3",
 		"@types/node": "22.13.10",
 		"@types/react": "^19.3.0",
