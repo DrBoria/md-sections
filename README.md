@@ -3,7 +3,17 @@
 Composite React sections for the `@md-code` design system (code diff, folder
 structure, connections graph, navigation and feedback blocks).
 
-Published as ESM. Each section is exposed as its own subpath, e.g.
+## Install
+
+```bash
+npm i @md-code/sections react react-dom styled-components
+```
+
+`react`/`react-dom` `>=18 <20` and `styled-components` `>=6 <7` are peer
+dependencies; `@md-code/components`, `@md-code/utils` and `@md/styles` are
+installed with the package. ESM only (`"type": "module"`), Node 18 or newer.
+
+Each section is exposed as its own subpath, e.g.
 
 ```ts
 import { CodeDiff } from '@md-code/sections/code-diff';
@@ -14,9 +24,9 @@ import { ConnectionsGraph } from '@md-code/sections/connections-graph';
 ### `@md-code/sections/code-diff` entries
 
 - `@md-code/sections/code-diff` — themed section (depends on `@md/styles` at build time).
-- `@md-code/sections/code-diff-board` — raw board with an explicit `theme` prop.
-- `@md-code/sections/code-diff-model` — pure model helpers (no React runtime).
-- `@md-code/sections/code-diff-interface` — types-only interface.
+- `@md-code/sections/code-diff/board` — raw board with an explicit `theme` prop.
+- `@md-code/sections/code-diff/model` — pure model helpers (no React runtime).
+- `@md-code/sections/code-diff/interface` — types-only interface.
 
 ### `@md-code/sections/connections-graph` entries
 
@@ -65,3 +75,8 @@ in that order and not the other way round: `vite build` empties `dist/`, so a
 these sections (the `*-uniqueness` packages) reads the emitted `dist/types` through
 the package's `typesVersions`, so a stale `dist` fails its typecheck with
 `error TS2307: Cannot find module '@md-code/sections/...'`.
+
+## Repository
+
+- GitHub: <https://github.com/DrBoria/md-sections>
+- Licence: Apache-2.0 (`LICENSE`).
