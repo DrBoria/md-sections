@@ -15,13 +15,13 @@ const libEntries: Record<string, string> = {
 	// code-diff: the contract-aware SECTION, the pure model helpers, and the
 	// types-only interface entry (mirrors the original package's three subpaths).
 	"code-diff": "default/data-display/CodeDiff/index.tsx",
-	// The RAW board (no `@md/styles` bridge): self-contained, explicit `theme`
+	// The RAW board (no `@md-code/styles` bridge): self-contained, explicit `theme`
 	// prop. Used by the scanner report bundles that own their palette.
 	"code-diff-board": "default/data-display/CodeDiff/board/index.tsx",
 	"code-diff-model": "default/data-display/CodeDiff/model/index.ts",
 	"code-diff-interface": "default/data-display/CodeDiff/interface/index.ts",
 	// connections-graph: the generic contract-themed SECTION and its pure model
-	// (the layout algorithm + types, no React / styled / @md/styles runtime).
+	// (the layout algorithm + types, no React / styled / @md-code/styles runtime).
 	"connections-graph": "default/data-display/ConnectionsGraph/index.tsx",
 	"connections-graph-model": "default/data-display/ConnectionsGraph/model/index.ts",
 	// folder-structure: the by-folder report SECTION (nearest-theme, slots for
@@ -70,7 +70,7 @@ export default defineConfig({
 				// The theme contract is its own package: external, so ONE copy of the
 				// themes lands in a product bundle instead of one per package that
 				// draws with it (README §6: a zone theme is data, not code).
-				/^@md\/styles($|\/)/,
+				/^@md-code\/styles($|\/)/,
 			],
 			treeshake: true,
 		},

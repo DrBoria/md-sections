@@ -1,6 +1,6 @@
-// The shared configs come from the published `@md/config` package (a standalone
+// The shared configs come from the published `@md-code/config` package (a standalone
 // repository has no `../eslint` to require by path).
-const { next: reactConfig, products: productsConfig } = require("@md/config/eslint");
+const { next: reactConfig, products: productsConfig } = require("@md-code/config/eslint");
 // The three uniqueness products run here too: they are what the editor shows, and
 // they are cheap per package — each builds its catalogue once per process and
 // writes it to a package-private path. The architecture rule is NOT wired here:

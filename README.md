@@ -10,7 +10,7 @@ npm i @md-code/sections react react-dom styled-components
 ```
 
 `react`/`react-dom` `>=18 <20` and `styled-components` `>=6 <7` are peer
-dependencies; `@md-code/components`, `@md-code/utils` and `@md/styles` are
+dependencies; `@md-code/components`, `@md-code/utils` and `@md-code/styles` are
 installed with the package. ESM only (`"type": "module"`), Node 18 or newer.
 
 Each section is exposed as its own subpath, e.g.
@@ -23,7 +23,7 @@ import { ConnectionsGraph } from '@md-code/sections/connections-graph';
 
 ### `@md-code/sections/code-diff` entries
 
-- `@md-code/sections/code-diff` — themed section (depends on `@md/styles` at build time).
+- `@md-code/sections/code-diff` — themed section (depends on `@md-code/styles` at build time).
 - `@md-code/sections/code-diff/board` — raw board with an explicit `theme` prop.
 - `@md-code/sections/code-diff/model` — pure model helpers (no React runtime).
 - `@md-code/sections/code-diff/interface` — types-only interface.

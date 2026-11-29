@@ -494,7 +494,7 @@
 "@md-code/utils": "^0.0.2",
 
 
-"@md/styles": "^0.0.1"
+"@md-code/styles": "^0.0.1"
 
 },
 
@@ -513,7 +513,7 @@
 "@md-code/components": "^0.0.2",
 
 
-"@md/config": "^0.0.1",
+"@md-code/config": "^0.0.1",
 
 
 "@testing-library/react": "^16.3.3",
