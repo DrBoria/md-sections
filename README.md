@@ -62,6 +62,6 @@ Peer dependencies: `react`, `react-dom` and `styled-components`.
 `npm run build` in this package runs `vite build && tsc -p tsconfig.build.json`,
 in that order and not the other way round: `vite build` empties `dist/`, so a
 `tsc` that ran first would have its `.d.ts` tree deleted. A product that bundles
-these sections (`packages/*-uniqueness`) reads the emitted `dist/types` through
+these sections (the `*-uniqueness` packages) reads the emitted `dist/types` through
 the package's `typesVersions`, so a stale `dist` fails its typecheck with
 `error TS2307: Cannot find module '@md-code/sections/...'`.

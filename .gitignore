@@ -1,0 +1,12 @@
+# Dependencies
+node_modules
+
+# Build output
+dist
+coverage
+.turbo
+*.tsbuildinfo
+
+# Local artifacts
+.artifacts
+*.log
