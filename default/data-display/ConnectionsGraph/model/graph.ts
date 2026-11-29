@@ -69,11 +69,24 @@ const geoOf = (
 const linksOf = (plans: ReturnType<typeof plansOf>, ctx: RouteCtx): Link[] =>
 	plans.map((p) => linkOf(p, geoOf(p, ctx)));
 
+// The boxes' own span in graph units: the drawing's INK, without the canvas
+// margins. The margins hold room for pills beside the outer columns; a drawing
+// that fits a panel must be measured on this, or it opens shrunk to fit air.
+type Span = { x0: number; x1: number };
+
+const spanOf = (positions: Map<string, Box>): Span => {
+	const boxes = [...positions.values()];
+	if (!boxes.length) return { x0: 0, x1: 0 };
+	return { x0: Math.min(...boxes.map((b) => b.x)), x1: Math.max(...boxes.map((b) => b.x + b.w)) };
+};
+
 // The laid-out graph: boxes, ribbons with their pills, links, and the canvas size.
 type Graph = {
 	positions: Map<string, Box>;
 	width: number;
 	height: number;
+	/** The boxes' span in graph units (no canvas margins): what "100%" is measured on. */
+	content: Span;
 	columns: Map<number, GraphNode[]>;
 	links: Link[];
 	trunks: Trunk[];
@@ -175,7 +188,19 @@ const buildGraph = (
 	const width = margin * 2 + (Math.max(...[...columns.keys()], 0) + 1) * (COL.width + gap) - gap;
 	const height = top + band + bottomSpace;
 
-	return { positions, width, height, columns, links, trunks, ribbons, pills, loops: [], rank };
+	return {
+		positions,
+		width,
+		height,
+		content: spanOf(positions),
+		columns,
+		links,
+		trunks,
+		ribbons,
+		pills,
+		loops: [],
+		rank,
+	};
 };
 
 // Nodes worth drawing: everything touched by an edge, plus the focus and its
@@ -211,4 +236,4 @@ const visibleIds = (ask: {
 };
 
 export { buildGraph, visibleIds };
-export type { Graph };
+export type { Graph, Span };

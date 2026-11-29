@@ -159,6 +159,7 @@ export const ConnectionsGraph = (props: ConnectionsGraphProps): ReactElement => 
 		links,
 		trunks,
 		pills,
+		content,
 	} = useMemo(
 		() =>
 			buildGraph(drawNodes, drawEdges, {
@@ -196,7 +197,17 @@ export const ConnectionsGraph = (props: ConnectionsGraphProps): ReactElement => 
 
 	const fullW = width + PAD.x * 2;
 	const fullH = Math.max(graphH, height) + PAD.y * 2;
-	const zp = useZoomPan({ fullW, fullH, start, relayoutKey: `${drawNodes.length}:${width}:${graphH}:${full}` });
+	const zp = useZoomPan({
+		fullW,
+		fullH,
+		// The canvas is the ink plus the pill margins: the opening is measured on
+		// the ink, or a drawing that fits the panel opens shrunk to fit air. The
+		// drawing is translated by `PAD` inside the SVG, so the ink is too.
+		naturalW: content.x1 - content.x0,
+		naturalX0: content.x0 + PAD.x,
+		start,
+		relayoutKey: `${drawNodes.length}:${width}:${graphH}:${full}`,
+	});
 
 	// Esc leaves the preview: the one key a full-window layer must answer.
 	useEffect(() => {

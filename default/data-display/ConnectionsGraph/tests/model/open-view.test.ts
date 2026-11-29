@@ -52,6 +52,45 @@ const wide = (): ReturnType<typeof buildGraph> => {
 	);
 };
 
+// The canvas the layout reports is the INK plus the pill margins the drawing may
+// not draw: the opening is measured on the ink, so a drawing that fits the panel
+// is never shrunk to fit air (0.0.4).
+describe("the natural width decides the scaling", () => {
+	// The panel the section is drawn in, and the canvas the layout reports for it:
+	// 1360 graph units wide, of which 910 is the drawing's own width.
+	const panel = { w: 1120, h: 780 };
+	const fitOfPanel = (fullW: number, fullH: number): { w: number; h: number } => {
+		const ratio = panel.h / panel.w;
+		const w = Math.max(fullW, fullH / ratio);
+		return { w, h: w * ratio };
+	};
+	const fullH = 594;
+	const fit = fitOfPanel(1360, fullH);
+	const pixels = (s: number): number => (s * panel.w) / fit.w;
+
+	it("opens a drawing whose ink fits the panel at 100%, margins or not", () => {
+		expect(pixels(openScale({ box: panel, fit, fullW: 1360, naturalW: 910 }))).toBeCloseTo(1);
+	});
+
+	it("fits by width when the ink itself is wider than the panel", () => {
+		const wide = fitOfPanel(1500, fullH);
+		const s = openScale({ box: panel, fit: wide, fullW: 1500, naturalW: 1500 });
+		expect((s * panel.w) / wide.w).toBeCloseTo(panel.w / 1500);
+	});
+
+	it("centres the ink, not the canvas, when the canvas overflows the panel", () => {
+		const s = openScale({ box: panel, fit, fullW: 1360, naturalW: 910 });
+		const view = startOf({ s, fit, fullW: 1360, fullH, ink: { x0: 225, x1: 225 + 910 } });
+		const viewW = fit.w / s;
+		const viewH = fit.h / s;
+		const left = 225 - view.x;
+		const right = view.x + viewW - (225 + 910);
+		expect(left).toBeCloseTo(right);
+		expect(left).toBeGreaterThan(0);
+		expect(view.y + viewH).toBeCloseTo(fullH - view.y);
+	});
+});
+
 describe("where the canvas opens", () => {
 	it("opens a small drawing at 100%, not shrunk to fit the pane", () => {
 		const view = opening(small());

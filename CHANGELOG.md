@@ -5,6 +5,17 @@ All notable changes to `@md-code/sections` are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.4] - 2026-11-29
+
+### Fixed
+
+- ConnectionsGraph: a drawing opens at 100 % and centred whenever its content fits the
+  panel. The opening scale used the full canvas width, which includes a margin reserved
+  for ribbons on both sides; a three-column graph therefore opened at 82 % with a third
+  of the panel empty. The canvas and the layout are unchanged; only the opening view
+  (`board/open-view.ts`, `board/useZoomPan.ts`) reads the content span (`Graph.content`).
+  A drawing wider than the panel still fits by width and scrolls vertically.
+
 ## [0.0.3] - 2026-11-29
 
 ### Fixed

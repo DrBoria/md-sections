@@ -105,8 +105,17 @@ const useDragPan = (ask: {
 	return { panning, onPointerDown, onPointerMove, onPointerUp };
 };
 
-const useZoomPan = (ask: { fullW: number; fullH: number; relayoutKey: string; start?: "natural" | "fit" }): ZoomPan => {
-	const { fullW, fullH, relayoutKey, start } = ask;
+const useZoomPan = (ask: {
+	fullW: number;
+	fullH: number;
+	/** The drawing's own width in graph units, without the canvas margins. */
+	naturalW?: number;
+	/** Where that width starts (the first box's x), for centring it. */
+	naturalX0?: number;
+	relayoutKey: string;
+	start?: "natural" | "fit";
+}): ZoomPan => {
+	const { fullW, fullH, naturalW = fullW, naturalX0 = 0, relayoutKey, start } = ask;
 	const [zoom, setZoom] = useState<View>({ s: 1, x: 0, y: 0 });
 	const [box, setBox] = useState<Size>({ w: 0, h: 0 });
 	const [svgEl, setSvgEl] = useState<SVGSVGElement | null>(null);
@@ -136,8 +145,15 @@ const useZoomPan = (ask: { fullW: number; fullH: number; relayoutKey: string; st
 
 	// A re-laid-out graph is a different drawing: the view opens again (see `startOf`).
 	const opening = useMemo(
-		() => startOf({ s: openScale({ box, fit, fullW, start }), fit, fullW, fullH }),
-		[box, fit, fullW, fullH, start],
+		() =>
+			startOf({
+				s: openScale({ box, fit, fullW, naturalW, start }),
+				fit,
+				fullW,
+				fullH,
+				ink: { x0: naturalX0, x1: naturalX0 + naturalW },
+			}),
+		[box, fit, fullW, fullH, naturalW, naturalX0, start],
 	);
 	useEffect(() => setZoom(opening), [opening, relayoutKey]);
 
