@@ -90,6 +90,18 @@ const orderColumns = (columns: Map<number, GraphNode[]>, edges: readonly GraphEd
 	return columns;
 };
 
+// The columns a drawing USES are numbered from 0, with no index nobody sits in:
+// that index would be a strip of empty canvas between the margin and the first
+// box, and `buildGraph` counts the width by column, so the drawing would be wider
+// than its content. A consumer may number its layers from 1 (`column` 1, 2) or
+// leave a hole; both are read as the columns they describe.
+const contiguous = (rank: Map<string, number>): Map<string, number> => {
+	const used = [...new Set(rank.values())].sort((a, b) => a - b);
+	const renumber = new Map(used.map((r, i) => [r, i]));
+	for (const [id, r] of rank) rank.set(id, renumber.get(r) ?? r);
+	return rank;
+};
+
 // The columns of boxes, ranked by the edges and ordered by barycenter.
 export const columnsOf = (
 	nodes: readonly GraphNode[],
@@ -98,6 +110,7 @@ export const columnsOf = (
 	const rank = ranksFromEdges(nodes, edges);
 	// A consumer that knows the layering wins: its hint replaces the derived rank.
 	for (const n of nodes) if (n.column != null) rank.set(n.id, Math.max(0, Math.round(n.column)));
+	contiguous(rank);
 	const columns = new Map<number, GraphNode[]>();
 	for (const n of nodes) {
 		const r = rank.get(n.id) ?? 0;

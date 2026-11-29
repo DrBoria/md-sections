@@ -2,11 +2,7 @@ import { describe, it, expect } from "vitest";
 import { buildGraph } from "@md-code/sections/default/data-display/ConnectionsGraph/model/index";
 import { openScale, startOf } from "@md-code/sections/default/data-display/ConnectionsGraph/board/useZoomPan";
 import { edgeLines } from "@md-code/sections/default/data-display/ConnectionsGraph/model/layout/edge-lines";
-import type {
-	Box,
-	GraphEdge,
-	GraphNode,
-} from "@md-code/sections/default/data-display/ConnectionsGraph/model/index";
+import type { Box, GraphEdge, GraphNode } from "@md-code/sections/default/data-display/ConnectionsGraph/model/index";
 
 // A consumer may know the layering itself (`column`): the selected thing in the
 // middle, who uses it on the left, what it uses on the right. Then every arrow
@@ -139,6 +135,34 @@ describe("the opening view", () => {
 	});
 	it("centres only the axes that fit", () => {
 		expect(startOf({ s: 1, fit, fullW: 600, fullH: 8000 })).toEqual({ s: 1, x: -300, y: 0 });
+	});
+});
+
+// The canvas is the content plus its two margins. A consumer numbers its layers
+// from 1 (the report sends `column` 1, 2): an index nobody sits in is not a
+// column, it is a strip of empty canvas, and the whole drawing would open shrunk
+// to fit air.
+describe("the canvas of a hinted drawing", () => {
+	const twoColumns = (): ReturnType<typeof buildGraph> =>
+		buildGraph(
+			[node("centre", 1), ...targets(4).map((id) => node(id, 2))],
+			targets(4).map((id) => edge("centre", id)),
+		);
+
+	const span = (graph: ReturnType<typeof buildGraph>): { left: number; right: number } => ({
+		left: Math.min(...[...graph.positions.values()].map((b) => b.x)),
+		right: Math.max(...[...graph.positions.values()].map((b) => b.x + b.w)),
+	});
+
+	it("reads a numbering that starts at 1 as the two columns it describes", () => {
+		expect([...twoColumns().columns.keys()]).toEqual([0, 1]);
+	});
+
+	it("is the content plus its two margins, with no empty column in front of it", () => {
+		const graph = twoColumns();
+		const { left, right } = span(graph);
+		expect(left).toBeCloseTo(graph.width - right);
+		expect(graph.width).toBeCloseTo(right - left + left * 2);
 	});
 });
 
