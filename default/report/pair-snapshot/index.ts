@@ -9,6 +9,7 @@
 // `model/pair/snapshot/` out of the bundle.
 
 import type { PairEngine } from "@md-code/sections/default/report/PairBrowser/view";
+import { legacyConnections } from "@md-code/sections/default/report/PairBrowser/view";
 import { buildSnapshotBoard } from "@md-code/sections/default/report/model/pair/snapshot/board";
 import type { SnapshotSignal } from "@md-code/sections/default/report/model/pair/snapshot/match";
 
@@ -18,7 +19,12 @@ export { buildSnapshotBoard } from "@md-code/sections/default/report/model/pair/
 // similarity a signal scores with, and the LCS match that laid the rows out.
 export { matchRows, rowSim } from "@md-code/sections/default/report/model/pair/snapshot/match";
 
-/** The pair engine of a report whose modes are snapshot kinds. */
-export const snapshotEngine: PairEngine = {
-	snapshot: (pair, mode, deps) => buildSnapshotBoard(pair, mode as SnapshotSignal, deps),
+/** The snapshot lanes: five columns, the middle one a match. Each column states its
+ *  own facts — `plain` for the three middle ones, the 70px corridor after the first
+ *  four — so the section never decides anything about this board by its mode. */
+export const snapshotLanes: PairEngine["lanes"] = (pair, mode, context) => {
+	const snapshot = buildSnapshotBoard(pair, mode as SnapshotSignal, context.deps);
+	if (snapshot === null) return null;
+
+	return { columns: snapshot.columns, connections: legacyConnections(snapshot.connections) };
 };

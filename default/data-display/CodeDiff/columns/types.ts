@@ -26,12 +26,26 @@ export interface Column {
 	readonly fold?: boolean;
 	/** Source path, for the owner's tokenizer. */
 	readonly path?: string;
+	/** The first source line this column draws, when the owner knows it. */
+	readonly startLine?: number;
+	/** Columns sharing a value scroll together horizontally. */
+	readonly scrollX?: string;
+	/** Columns sharing a value scroll together vertically. */
+	readonly scrollY?: string;
+	/** This column's text is NOT source (a tree, a number strip, a snapshot):
+	 *  the owner's tokenizer must not run on it. */
+	readonly plain?: boolean;
+	/** Width (px) of the corridor the board draws AFTER this column. The last
+	 *  column's corridor is never drawn. */
+	readonly corridor?: number;
 }
 
 /** Columns that scroll together: an explicit list of ids + which axes. */
 export interface SyncGroup {
 	readonly columns: readonly string[];
 	readonly axis?: "x" | "y" | "xy";
+	/** The per-column key this group was built from, when it was. */
+	readonly key?: string;
 }
 
 /** How the board fits a narrow screen. */

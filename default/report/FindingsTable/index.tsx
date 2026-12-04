@@ -107,9 +107,17 @@ export const FindingsTable = ({
 	];
 
 	return (
-		<Panel heading={`Findings (${rows.length})`} actions={note ? <SubtleText>{note}</SubtleText> : null}>
+		<Panel
+			heading={
+				<span data-testid="findings-count" data-value={rows.length}>
+					{`Findings (${rows.length})`}
+				</span>
+			}
+			actions={note ? <SubtleText>{note}</SubtleText> : null}
+		>
 			<Stack>
 				<Input
+					data-testid="filter-text"
 					value={query}
 					onChange={(event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value)}
 					placeholder="Filter by name, path or words…"

@@ -147,6 +147,20 @@ export const BoardSlot = styled.div`
 	min-width: 0;
 `;
 
+/** The lanes the board draws, as a list a model reads: the facts of every
+ *  resolved ribbon, out of sight and out of the layout — the board already
+ *  paints them, and the reader needs the numbers, not the pixels. */
+export const ConnectionsList = styled.ul`
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+`;
+
 /** A sentence under a title: what the screen wants said about itself. */
 export const Note = styled.p`
 	margin: 0;

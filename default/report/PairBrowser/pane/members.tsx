@@ -19,7 +19,7 @@ export function PairMembers({ members }: PairMembersProps) {
 	if (members.length === 0) return null;
 
 	return (
-		<Panel heading={`Members (${members.length})`}>
+		<Panel heading={`Members (${members.length})`} data-testid="pair-members" data-count={members.length}>
 			{members.map((member) => (
 				<MemberRow key={`${member.path}:${member.line}:${member.name}`}>
 					<strong>{member.name}</strong> <MemberPlace>{location(member)}</MemberPlace>{" "}

@@ -4,7 +4,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { ThemeProvider } from "styled-components";
 
 import { PairBoard } from "@md-code/sections/default/report/PairBrowser/board/index";
-import { SNAPSHOT_MODES } from "@md-code/sections/default/report/PairBrowser/view";
+import { viewOf } from "@md-code/sections/default/report/PairBrowser/view";
+import type { PairBoardView } from "@md-code/sections/default/report/PairBrowser/view";
 import { PairDetail } from "@md-code/sections/default/report/PairBrowser/detail";
 import { PairModes } from "@md-code/sections/default/report/PairBrowser/modes";
 import { PairLegend } from "./legend";
@@ -92,14 +93,32 @@ export const PairPane = ({
 	const [gutter, setGutter] = useState(initialGutter ?? gutters[gutters.length - 1] ?? 5);
 	const [revealed, setRevealed] = useState(initialRevealed);
 
-	const paths = pair?.columns ?? [];
-	// The head mirrors the board's columns: two paths around the corridor, or the
-	// five columns of a snapshot board (code, built tree, match, built tree, code).
-	const snapshot = pair?.snapshots !== undefined && SNAPSHOT_MODES.has(mode);
-	const template = snapshot ? "2fr 1fr 1fr 1fr 2fr" : `minmax(0, 1fr) ${gutterFor(gutter)}px minmax(0, 1fr)`;
-	const labels = snapshot
-		? [paths[0]?.path ?? "", middleLabel(mode), "match", middleLabel(mode), paths[1]?.path ?? ""]
-		: [paths[0]?.path ?? "", "", paths[1]?.path ?? ""];
+	// ONE call for the whole pane: the column head and the board read the SAME view,
+	// so they can never disagree about the columns (a head of two cells over a board
+	// of five). The context carries everything the engine may need, `deps` included.
+	const view: PairBoardView | null = viewOf(
+		pair,
+		mode,
+		gutterFor(gutter),
+		{
+			text: pairTheme.colors.status.ribbon.content,
+			dim: pairTheme.colors.status.dim.content,
+		},
+		engine,
+		snapshotDeps,
+	);
+	// The head mirrors the board ONE CELL PER COLUMN, whatever their number, plus one
+	// spacer cell over each stated corridor — that is why a two-column board keeps its
+	// middle track. The first and last column are the two sources; a column between
+	// them takes the mode's own middle word.
+	const headCells = (view?.columns ?? []).flatMap((column, index, all) => {
+		const path = index === 0 || index === all.length - 1 ? (column.path ?? "") : middleLabel(mode);
+		const track = column.ratio === undefined ? "minmax(0, 1fr)" : `${column.ratio}fr`;
+		const last = index === all.length - 1;
+		return last ? [{ path, track }] : [{ path, track }, { path: "", track: `${column.corridor ?? gutterFor(gutter)}px` }];
+	});
+	const labels = headCells.map((cell) => cell.path);
+	const template = headCells.map((cell) => cell.track).join(" ");
 	const signal = decision?.signals?.find((entry) => entry.key === mode);
 
 	const cells: React.ReactNode[] = [];
@@ -119,6 +138,7 @@ export const PairPane = ({
 					onGutter={setGutter}
 					revealed={revealed}
 					onReveal={setRevealed}
+					decision={decision}
 				/>
 				<PairLegend
 					pair={pair}
@@ -138,13 +158,12 @@ export const PairPane = ({
 						   chrome stays the page's own tone and type scale. */
 						<ThemeProvider theme={pairTheme}>
 							<PairBoard
+								view={view}
 								pair={pair}
 								mode={mode}
 								gutter={gutter}
 								revealed={revealed}
 								onReveal={setRevealed}
-								snapshotDeps={snapshotDeps}
-								engine={engine}
 								tokenize={tokenize}
 							/>
 						</ThemeProvider>

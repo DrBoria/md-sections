@@ -45,7 +45,15 @@ export const ribbonGroup = ({ shape, fill, hot }: RibbonGroupArgs): SVGGElement 
 	const group = document.createElementNS(SVG_NS, "g");
 	group.setAttribute("data-ribbon", shape.id);
 	group.setAttribute("data-hot", hot ? "true" : "false");
-	for (const d of sleevePaths(shape)) group.append(pathOf(d, fill));
+	for (const d of sleevePaths(shape)) {
+		const path = pathOf(d, fill);
+		// The DRAWN arc names its lane, so a reader matches a path to the
+		// `pair-connections` entry of the same id. The name differs from the
+		// group's `data-ribbon` on purpose: that one is CodeDiff's hit-testing and
+		// its tests' selector, and a path must never answer it.
+		path.setAttribute("data-ribbon-path", shape.id);
+		group.append(path);
+	}
 	if (shape.caption === null && shape.label !== null) {
 		const title = document.createElementNS(SVG_NS, "title");
 		title.textContent = shape.label;

@@ -109,6 +109,8 @@ export type ReportPairNote = Counter;
 export interface ReportPairEnd {
 	column: string;
 	items: readonly (string | number)[];
+	/** An EMPTY line next to a row: below it (`after`) or above it (`before`). */
+	gap?: { after?: string | number; before?: string | number };
 }
 
 /** A contiguous correspondence: the rows it claims on each side. */

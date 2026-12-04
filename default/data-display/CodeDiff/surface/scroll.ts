@@ -48,10 +48,28 @@ const wireAxis = (panes: readonly HTMLElement[], axis: "scrollTop" | "scrollLeft
 	};
 };
 
+/** The scroll groups of a board: the explicit ones, plus one group per shared
+ * column key. A column with no key scrolls alone. */
+export const groupsOf = (root: HTMLElement, sync: readonly SyncGroup[]): SyncGroup[] => {
+	const cells = [...root.querySelectorAll<HTMLElement>("[data-column]")];
+	const byKey = (axis: "x" | "y", field: "scrollX" | "scrollY"): SyncGroup[] => {
+		const groups = new Map<string, string[]>();
+		for (const cell of cells) {
+			const key = cell.dataset[field];
+			if (key === undefined) continue;
+			groups.set(key, [...(groups.get(key) ?? []), cell.dataset.column ?? ""]);
+		}
+		return [...groups]
+			.filter(([, columns]) => columns.length > 1)
+			.map(([key, columns]) => ({ columns, axis, key }));
+	};
+	return [...sync, ...byKey("x", "scrollX"), ...byKey("y", "scrollY")];
+};
+
 /** Wire every group; returns the single undo of all of them. */
 export const wireSync = (root: HTMLElement, sync: readonly SyncGroup[]): (() => void) => {
 	const offs: (() => void)[] = [];
-	for (const group of sync) {
+	for (const group of groupsOf(root, sync)) {
 		const panes = group.columns.map((id) => paneOf(root, id)).filter((pane): pane is HTMLElement => pane !== null);
 		if (panes.length < 2) continue;
 		for (const axis of axesOf(group)) offs.push(wireAxis(panes, axis));

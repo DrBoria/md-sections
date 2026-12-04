@@ -69,6 +69,8 @@ const RowLine = ({ row, spans, paint, mirrored, rubber, rowHeight }: RowProps): 
 			$indent={row.indent ?? 0}
 			$tabSize={TAB_SIZE}
 			data-anchor={String(row.id)}
+			data-testid="diff-row"
+			data-tone={row.tone ?? ""}
 		>
 			{row.plate === undefined ? null : (
 				<Plate

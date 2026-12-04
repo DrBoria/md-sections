@@ -163,3 +163,14 @@ export const columnOf = (
 			};
 		}),
 });
+
+/**
+ * ONE FRAME RULE FOR ANY N: a board draws one corridor per GAP, so the first
+ * N−1 columns state the width drawn after them and the last states none. No
+ * caller counts columns to decide this, and no column id is named here.
+ */
+export const withCorridor = <T extends { readonly corridor?: number }>(
+	columns: readonly T[],
+	width: number,
+): readonly T[] =>
+	columns.map((column, index) => (index < columns.length - 1 ? { ...column, corridor: width } : column));

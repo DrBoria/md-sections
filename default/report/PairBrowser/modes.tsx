@@ -2,6 +2,7 @@ import React from "react";
 
 import { Bar, Dot, GutterChip, Mode, NoteRight } from "./styles";
 import { GUTTERS } from "@md-code/sections/default/report/model/gutter";
+import type { ReportDecision } from "@md-code/sections/default/report/model/types";
 
 // ── THE MODE BAR ────────────────────────────────────────────────────────────
 //
@@ -36,15 +37,28 @@ export interface PairModesProps {
 	/** Whether every collapse is open; `null` when the mode has no folds. */
 	revealed: boolean;
 	onReveal: (revealed: boolean) => void;
+	/** The decision the pair carries: the score and weight each mode was given. */
+	decision?: ReportDecision | null;
 }
 
 /**
  * The row above the board: one button per mode, the fold switch and the corridor
  * width. It draws only the state it is given — the page owns mode and reveal.
  */
-export const PairModes = ({ modes, mode, onMode, gutters, gutter, onGutter, revealed, onReveal }: PairModesProps) => {
+export const PairModes = ({
+	modes,
+	mode,
+	onMode,
+	gutters,
+	gutter,
+	onGutter,
+	revealed,
+	onReveal,
+	decision,
+}: PairModesProps) => {
 	const tabs: React.ReactNode[] = [];
 	for (const entry of modes) {
+		const signal = decision?.signals?.find((item) => item.key === entry.key);
 		tabs.push(
 			<Mode
 				key={entry.key}
@@ -53,6 +67,9 @@ export const PairModes = ({ modes, mode, onMode, gutters, gutter, onGutter, reve
 				$on={entry.key === mode}
 				$status={entry.status}
 				aria-pressed={entry.key === mode}
+				data-testid={`mode-${entry.key}`}
+				data-score={signal?.score}
+				data-weight={signal?.weight}
 				onClick={() => onMode(entry.key)}
 			>
 				{entry.status === undefined ? null : <Dot $status={entry.status} />}

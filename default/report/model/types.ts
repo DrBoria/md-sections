@@ -111,9 +111,13 @@ export interface ReportFinding {
 	/** A cluster's per-member switches: one link per absorbed item. */
 	clusterMembers?: readonly ReportClusterMember[];
 	members?: readonly ReportMember[];
+	/** How many pairs the CLI kept for this group — the row states it next to the switches. */
+	pairs?: number;
 	clusterPair?: boolean;
 	hasPair?: boolean;
 	pairId?: string;
+	/** The similarity group a group row stands for, as the run named it. */
+	groupId?: string;
 }
 
 /** One switchable member of a cluster finding, as the pair screen lists it. */
@@ -132,14 +136,31 @@ export interface ReportMember extends ReportPlace {
 export interface ReportGroup {
 	id: string;
 	name: string;
+	/** How a list prints the group's title — the name and its size ("Users (4 members)"). */
+	label?: string;
 	kind?: string;
 	count: number;
 	duplicates?: number;
 	maxConfidence?: number;
 	minConfidence?: number;
 	canonical?: ReportPlace | null;
+	/** The sign that decided the group's strongest link (its signal's short name). */
+	sign?: string | null;
 	findingIds: readonly string[];
 	members: readonly ReportMember[];
+}
+
+/**
+ * One copied part: a local fragment (`a`) that is a slice of a canonical
+ * component (`b`), with the sign and the confidence the matcher gave it.
+ */
+export interface ReportPart {
+	id: string;
+	a?: ReportPlace | null;
+	b?: ReportPlace | null;
+	confidence?: number | null;
+	tier?: string | null;
+	sign?: string | null;
 }
 
 /** One node of the by-folder tree. */
@@ -191,6 +212,8 @@ export interface ReportData {
 	findings: readonly ReportFinding[];
 	pairs: readonly ReportPair[];
 	groups: readonly ReportGroup[];
+	/** Copied parts, when the run finds them — a report without them omits the key. */
+	parts?: readonly ReportPart[];
 	folders: ReportFolder;
 	decisions?: { weights?: Record<string, number>; thresholds?: Record<string, number> };
 }

@@ -55,6 +55,14 @@ export interface SnapshotDeps {
 	readonly similarity: (a: string, b: string) => number;
 }
 
+/** A column of the five-column snapshot frame: `plain` when it is not the source,
+ *  and the frame's corridor after every column but the last. */
+const framed = (column: PaintedColumn, plain: false | true, corridor?: number): PaintedColumn => ({
+	...column,
+	plain,
+	...(corridor === undefined ? {} : { corridor }),
+});
+
 /**
  * Build the five-column snapshot board for one pair and one signal (structure,
  * accessibility or styles). Returns null when the snapshots are unavailable, so
@@ -104,19 +112,23 @@ export const buildSnapshotBoard = (
 		connections,
 		blocks: [],
 		columns: [
-			codeColumnOf(rows, 0, "0", paths[0]?.path, marksByLine),
-			snapshotColumnOf(shownLeft, "1", false, leftParents),
-			matchColumnOf(
-				pairs.map((pair_, index) => ({
-					id: `m${index}`,
-					text: matchTextOf(pair_, labelOf(pair_.left, signal), signal),
-					line: pair_.left.line,
-					blockParent: midParents.has(`m${index}`),
-					label: labelOf(pair_.left, signal),
-				})),
+			framed(codeColumnOf(rows, 0, "0", paths[0]?.path, marksByLine), false, 70),
+			framed(snapshotColumnOf(shownLeft, "1", false, leftParents), true, 70),
+			framed(
+				matchColumnOf(
+					pairs.map((pair_, index) => ({
+						id: `m${index}`,
+						text: matchTextOf(pair_, labelOf(pair_.left, signal), signal),
+						line: pair_.left.line,
+						blockParent: midParents.has(`m${index}`),
+						label: labelOf(pair_.left, signal),
+					})),
+				),
+				true,
+				70,
 			),
-			snapshotColumnOf(shownRight, "3", true, rightParents),
-			codeColumnOf(rows, 1, "4", paths[1]?.path, marksByLine),
+			framed(snapshotColumnOf(shownRight, "3", true, rightParents), true, 70),
+			framed(codeColumnOf(rows, 1, "4", paths[1]?.path, marksByLine), false),
 		],
 	};
 };

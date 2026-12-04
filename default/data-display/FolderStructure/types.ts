@@ -51,6 +51,16 @@ export interface FolderCountKind {
 	readonly tone?: string;
 }
 
+/**
+ * The `data-*` attributes a caller attaches to one of the section's own elements.
+ *
+ * The section draws the tree and knows no report vocabulary, so a consumer that
+ * wants the DOM to state a folder's counts, a row's pair or the open node hands
+ * the words in: the values are the caller's data, the elements are the
+ * section's.
+ */
+export type FolderDataAttrs = Readonly<Record<`data-${string}`, string | number | undefined>>;
+
 /** A finding id paired with the caller's own finding value for it. */
 export interface ResolvedFinding {
 	readonly id: string;
@@ -90,4 +100,12 @@ export interface FolderStructureProps {
 	readonly listMaxHeight?: string;
 	/** Filter placeholder. */
 	readonly filterPlaceholder?: string;
+	/** `data-*` attributes of the tree root (the whole tree's own node). */
+	readonly treeAttrs?: (root: FolderNode) => FolderDataAttrs;
+	/** `data-*` attributes of one folder node; `active` is whether it is the open one. */
+	readonly nodeAttrs?: (node: FolderNode, active: boolean) => FolderDataAttrs;
+	/** `data-*` attributes of one finding row. */
+	readonly rowAttrs?: (finding: unknown, active: boolean) => FolderDataAttrs;
+	/** `data-*` attributes of the detail pane of the focused finding. */
+	readonly detailAttrs?: (finding: unknown) => FolderDataAttrs;
 }

@@ -156,4 +156,14 @@ export interface PaintedColumn {
 	fit?: "scroll" | "rubber";
 	/** The file this column shows, when it is code. */
 	path?: string;
+	/** Columns sharing a value scroll together horizontally. */
+	readonly scrollX?: string;
+	/** Columns sharing a value scroll together vertically. */
+	readonly scrollY?: string;
+	/** This column's text is NOT source (a tree, a number strip, a snapshot):
+	 *  the owner's tokenizer must not run on it. */
+	readonly plain?: boolean;
+	/** Width (px) of the corridor the board draws AFTER this column. The last
+	 *  column's corridor is never drawn. */
+	readonly corridor?: number;
 }

@@ -7,17 +7,19 @@
 
 import { Board as CodeDiff } from "@md-code/sections/default/data-display/CodeDiff/board/index";
 import { adaptLegacyBoard } from "@md-code/sections/default/data-display/CodeDiff/model/index";
-import { gutterFor } from "@md-code/sections/default/report/model/gutter";
-import type { SnapshotDeps } from "@md-code/sections/default/report/model/pair/snapshot/board";
+import type { MemberLink, Ribbon } from "@md-code/sections/default/data-display/CodeDiff/model/index";
 import type { ReportPair } from "@md-code/sections/default/report/model/types";
 import { defaultTokenize } from "@md-code/sections/default/report/PairBrowser/board/tokens";
 import type { PairTokenize } from "@md-code/sections/default/report/PairBrowser/board/tokens";
-import { viewOf } from "@md-code/sections/default/report/PairBrowser/view";
-import type { PairEngine } from "@md-code/sections/default/report/PairBrowser/view";
-import { pairTheme } from "@md-code/styles";
+import type { PairBoardView } from "@md-code/sections/default/report/PairBrowser/view";
+import { ConnectionsList } from "@md-code/sections/default/report/PairBrowser/styles";
 import React from "react";
 
 export interface PairBoardProps {
+	/** The arranged board to draw: the pane asked the engine for it once, so the
+	 *  column head and this board can never disagree about the columns. `null`
+	 *  when the mode has no board — this component then draws nothing. */
+	view: PairBoardView | null;
 	/** The pair on screen. */
 	pair?: ReportPair;
 	/** Its mode: the key the report's tab strip selected. */
@@ -30,70 +32,144 @@ export interface PairBoardProps {
 	onReveal?: (revealed: boolean) => void;
 	/** A report's own highlighter; the default paints Prism tokens with the pair inks. */
 	tokenize?: PairTokenize;
-	/** The engine rules the snapshot boards cannot own (CSS comparison, similarity). */
-	snapshotDeps?: SnapshotDeps;
-	/** The modes the core cannot compute: a report hands its own engine in. */
-	engine?: PairEngine;
 }
+
+/** The page vocabulary a lane's tone is written in: same, differs, unique. */
+const toneOf = (tone: string | undefined): string =>
+	tone === "unique" ? "unique" : tone === "same" || tone === "duplicate" ? "same" : "differs";
+
+/** What one drawn lane joins, read off the links the board resolved it from. */
+interface ConnectionWords {
+	readonly id: string;
+	readonly tone: string;
+	readonly label?: string;
+	readonly aNames: readonly string[];
+	readonly aLines: readonly string[];
+	readonly bNames: readonly string[];
+	readonly bLines: readonly string[];
+}
+
+/** The names each side declares per line, as the pair's links spell them. */
+const namesByLine = (links: readonly MemberLink[], side: "left" | "right"): ReadonlyMap<string, string> => {
+	const names = new Map<string, string>();
+	for (const link of links) {
+		const end = link[side];
+		if (end === null || end.line === undefined) continue;
+		names.set(String(end.line), end.name);
+	}
+
+	return names;
+};
+
+/** One entry per DRAWN lane: `resolveLanes` may glue several links into one
+ *  ribbon, and then the names of the whole run are joined with ";". */
+const connectionWords = (ribbons: readonly Ribbon[], links: readonly MemberLink[]): ConnectionWords[] => {
+	const left = namesByLine(links, "left");
+	const right = namesByLine(links, "right");
+	const words: ConnectionWords[] = [];
+	for (const ribbon of ribbons) {
+		const columns = [...new Set(ribbon.ends.filter((end) => end.gap === undefined).map((end) => end.column))].sort(
+			(a, b) => Number(a) - Number(b),
+		);
+		const rowsOf = (column: string | undefined): readonly string[] =>
+			column === undefined
+				? []
+				: (ribbon.ends.find((end) => end.column === column && end.gap === undefined)?.rows ?? []).map((row) =>
+						String(row),
+					);
+		const named = (rows: readonly string[], names: ReadonlyMap<string, string>): { names: string[]; lines: string[] } => {
+			const found: { names: string[]; lines: string[] } = { names: [], lines: [] };
+			for (const row of rows) {
+				const name = names.get(row);
+				if (name === undefined) continue;
+				found.names.push(name);
+				found.lines.push(row);
+			}
+
+			return found;
+		};
+		const a = named(rowsOf(columns[0]), left);
+		const b = named(rowsOf(columns[columns.length - 1]), right);
+		words.push({
+			id: ribbon.id,
+			tone: toneOf(ribbon.tone),
+			...(ribbon.label === undefined ? {} : { label: ribbon.label }),
+			aNames: a.names,
+			aLines: a.lines,
+			bNames: b.names,
+			bLines: b.lines,
+		});
+	}
+
+	return words;
+};
 
 /**
  * One pair of files, drawn: the mode's columns, the correspondence ribbons and the
  * board's own geometry.
  */
 export const PairBoard = ({
+	view,
 	pair,
 	mode,
 	gutter,
 	revealed = false,
 	onReveal,
 	tokenize = defaultTokenize,
-	snapshotDeps,
-	engine,
 }: PairBoardProps) => {
-	// The middle strip's two inks: the ribbon ink and the caption ink of the pair
-	// zone. A model states the pieces, the zone says how they look (README §3.4).
-	const view = viewOf(
-		pair,
-		mode,
-		gutterFor(gutter ?? 3),
-		{
-			text: pairTheme.colors.status.ribbon.content,
-			dim: pairTheme.colors.status.dim.content,
-		},
-		engine,
-		snapshotDeps,
-	);
+	// The pane arranged this view once; this file only draws it.
 	if (view === null) return null;
 
 	const adapted = adaptLegacyBoard({ columns: [...view.columns], connections: view.connections, blocks: [] });
-	// A corridor after EVERY column but the last: N columns → N−1 corridors. The
-	// ribbons live in the corridor; with no corridor they would be painted behind
-	// the columns and vanish.
-	const corridors = view.columns.map((_, index) => (index < view.columns.length - 1 ? view.corridor : undefined));
+	// A corridor after EVERY column but the last: each column states the corridor
+	// drawn after it, so N columns → N−1 corridors. The ribbons live in the
+	// corridor; with none they would be painted behind the columns and vanish.
+	const corridors = view.columns.map((column) => column.corridor);
 	// A column id is a POSITION; the grammar lives in the column's PATH. The highlighter
 	// therefore never sees a bare id, and a snapshot's middle strips — which are not
-	// code at all — are announced by `view.plain`, not guessed from the id.
+	// code at all — are announced by the column's own `plain` flag, not guessed from the id.
 	const paths = new Map(view.columns.map((column) => [column.id, column.path]));
+	const plainOf = new Set(view.columns.filter((column) => column.plain === true).map((column) => column.id));
 	const plain: PairTokenize = (text, column) => {
 		const id = column ?? "";
-		return view.plain.has(id) ? [{ text }] : tokenize(text, paths.get(id));
+		return plainOf.has(id) ? [{ text }] : tokenize(text, paths.get(id));
 	};
 
+	const connections = connectionWords(adapted.ribbons, pair?.links?.[mode] ?? []);
+
 	return (
-		<CodeDiff
-			key={mode}
-			columns={adapted.columns}
-			ribbons={adapted.ribbons}
-			corridors={corridors}
-			sync={view.sync}
-			tokenize={plain}
-			state={{ revealed }}
-			events={
-				onReveal === undefined
-					? undefined
-					: { "board:revealChange": (payload: { revealed: boolean }) => onReveal(payload.revealed) }
-			}
-			config={{ boardHeight: "68vh", fullMount: 120 }}
-		/>
+		<>
+			<CodeDiff
+				key={mode}
+				columns={adapted.columns}
+				ribbons={adapted.ribbons}
+				corridors={corridors}
+				sync={view.sync}
+				tokenize={plain}
+				state={{ revealed }}
+				events={
+					onReveal === undefined
+						? undefined
+						: { "board:revealChange": (payload: { revealed: boolean }) => onReveal(payload.revealed) }
+				}
+				config={{ boardHeight: "68vh", fullMount: 120 }}
+			/>
+			{/* What the board DRAWS, as data: a model reads the lanes here instead of
+			    measuring the arcs. Invisible, and out of the layout's way. */}
+			<ConnectionsList data-testid="pair-connections">
+				{connections.map((connection) => (
+					<li
+						key={connection.id}
+						data-ribbon-id={connection.id}
+						data-tone={connection.tone}
+						data-a-name={connection.aNames.join(";")}
+						data-a-line={connection.aLines.join(";")}
+						data-b-name={connection.bNames.join(";")}
+						data-b-line={connection.bLines.join(";")}
+						data-label={connection.label ?? ""}
+					/>
+				))}
+			</ConnectionsList>
+		</>
 	);
 };

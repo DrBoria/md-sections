@@ -13,6 +13,8 @@ import { reportPanelTheme } from "@md-code/styles/themes";
 import { PairPane } from "@md-code/sections/default/report/PairBrowser/pane/index";
 import { buildHref } from "@md-code/sections/default/report/model/hash";
 import { scorePanelOf } from "@md-code/sections/default/report/model/score";
+import type { FolderNode } from "@md-code/sections/default/data-display/FolderStructure/types";
+import { entityId } from "@md-code/sections/default/report/model/entity";
 import type { ReportFinding, ReportPair } from "@md-code/sections/default/report/model/types";
 import type { ReportScreenProps } from "@md-code/sections/default/report/model/screen";
 
@@ -36,6 +38,26 @@ const COUNT_KINDS = [
 	{ key: "part", label: "part", tone: "coral" },
 	{ key: "trash", label: "trash", tone: "mute" },
 ];
+
+/** The tiers of the findings in one folder and below it, counted from the run's own findings. */
+const tierCountsOf = (
+	node: FolderNode,
+	findingsById: ReadonlyMap<string, ReportFinding>,
+): { error: number; warning: number } => {
+	const counts = { error: 0, warning: 0 };
+	for (const id of node.findings) {
+		const finding = findingsById.get(id);
+		if (finding?.tier === "error") counts.error += 1;
+		else if (finding?.tier === "warning") counts.warning += 1;
+	}
+	for (const child of node.children) {
+		const below = tierCountsOf(child, findingsById);
+		counts.error += below.error;
+		counts.warning += below.warning;
+	}
+
+	return counts;
+};
 
 /** The folder screen's props: the report-screen contract, nothing of its own. */
 export type FolderBrowserProps = ReportScreenProps;
@@ -104,9 +126,9 @@ export const FolderBrowser = ({
 						engine={engine}
 						snapshotDeps={snapshotDeps}
 						cliNote={cliNote}
-				defaultMode={defaultMode}
-				signatureNote={signatureNote}
-				percentOf={percentOf}
+						defaultMode={defaultMode}
+						signatureNote={signatureNote}
+						percentOf={percentOf}
 					/>
 				) : score ? (
 					<ThemeProvider theme={reportPanelTheme}>
@@ -130,6 +152,46 @@ export const FolderBrowser = ({
 			accentOf={(value) => inkOf(statusOf((value as ReportFinding).kind ?? ""))}
 			renderFinding={(value) => row(value)}
 			renderDetail={(value) => detail(value)}
+			treeAttrs={(root) => ({ "data-testid": "folder-tree", "data-root": root.path })}
+			nodeAttrs={(node, active) => {
+				const tiers = tierCountsOf(node, findingsById);
+
+				return {
+					"data-testid": "folder-node",
+					"data-path": node.path,
+					"data-count": node.counts.total,
+					"data-count-duplicate": node.counts.duplicate ?? 0,
+					"data-count-group": node.counts.group ?? 0,
+					"data-count-partial": node.counts.partial ?? 0,
+					"data-error": tiers.error,
+					"data-warning": tiers.warning,
+					"data-open": active ? "true" : "false",
+				};
+			}}
+			rowAttrs={(value) => {
+				const finding = value as ReportFinding;
+
+				return {
+					"data-testid": "folder-row",
+					"data-a": entityId(finding.left),
+					"data-b": entityId(finding.right),
+					"data-kind": finding.kind ?? "",
+					"data-tier": finding.tier ?? "",
+					"data-confidence": fixed(finding.confidence ?? Number.NaN),
+					"data-finding-id": finding.id,
+				};
+			}}
+			detailAttrs={(value) => {
+				const finding = value as ReportFinding;
+
+				return {
+					"data-testid": "folder-detail",
+					"data-finding-id": finding.id,
+					"data-kind": finding.kind ?? "",
+					"data-tier": finding.tier ?? "",
+					"data-confidence": fixed(finding.confidence ?? Number.NaN),
+				};
+			}}
 		/>
 	);
 };

@@ -55,10 +55,10 @@ bundle:
 - `@md-code/sections/report/pair-lenses` — `lensesEngine`: the
   signature/structure/AST/control-flow board of two code columns compared by
   correspondence ranges;
-- `@md-code/sections/report/pair-snapshot` — `snapshotEngine`: five columns for
+- `@md-code/sections/report/pair-snapshot` — `snapshotLanes`: five columns for
   a report that compares what a framework BUILDS (the html tree, the screen
   reader's reading, the resolved CSS), with the CSS comparator handed in as
   `SnapshotDeps`.
 
 A report that compares LINK TABLES (named lanes, no correspondence lines) passes
-`buildPairBoard` from this section as `engine.board`.
+`buildPairBoard` from this section through the engine's `lanes`.

@@ -77,12 +77,25 @@ export const SummaryBoard = ({
 }: SummaryBoardProps) => {
 	const { meta, groups, byKind } = data;
 	const countOf = (kind: string): number => byKind.find((entry) => entry.value === kind)?.count ?? 0;
+	const tierCountOf = (kind: string, tier: string): number =>
+		data.findings.filter((finding) => finding.kind === kind && finding.tier === tier).length;
+	const thresholdError = data.decisions?.thresholds?.error?.toFixed(2) ?? "";
+	const thresholdWarning = data.decisions?.thresholds?.warn?.toFixed(2) ?? "";
 	const listed = groups.slice(0, top);
 
 	const tileRows: React.ReactNode[] = [];
 	for (const tile of tiles) {
 		tileRows.push(
-			<Row key={tile.key}>
+			<Row
+				key={tile.key}
+				data-testid={`tile-${tile.key}`}
+				data-kind={tile.key}
+				data-count={countOf(tile.key)}
+				data-error={tierCountOf(tile.key, "error")}
+				data-warning={tierCountOf(tile.key, "warning")}
+				data-threshold-error={thresholdError}
+				data-threshold-warning={thresholdWarning}
+			>
 				<Chip $nowrap $status={statusOf(tile.key)}>
 					{tile.label}
 				</Chip>
@@ -98,8 +111,8 @@ export const SummaryBoard = ({
 			<Row key={group.id}>
 				<Stack $grow>
 					<Column>
-						<TextLink href={buildHref("groups", { group: group.id })} $status="accent" $underline={false}>
-							{group.name}
+						<TextLink href={buildHref("findings")} $status="accent" $underline={false}>
+							{group.label ?? group.name}
 						</TextLink>
 						<SubtleText>
 							{group.canonical?.path ? ellipsisPath(group.canonical.path, 2) : `${group.kind} group`}
@@ -122,11 +135,11 @@ export const SummaryBoard = ({
 		const weight = data.decisions?.weights?.[signal.key];
 
 		signalCells.push(
-			<StatusText key={`${signal.key}-name`} $status={statusOf(signal.key) ?? signal.key}>
+			<StatusText key={`${signal.key}-name`} $status={statusOf(signal.key) ?? signal.key} data-signal={signal.key}>
 				{signal.label}
 			</StatusText>,
 			<SubtleText key={`${signal.key}-what`}>{signal.what}</SubtleText>,
-			<Chip key={`${signal.key}-weight`} $nowrap>
+			<Chip key={`${signal.key}-weight`} $nowrap data-weight={weight != null && Number.isFinite(weight) ? weight : undefined}>
 				{weight != null ? `${Math.round(weight * 100)}%` : "—"}
 			</Chip>,
 		);
@@ -155,9 +168,9 @@ export const SummaryBoard = ({
 					) : null}
 				</Panel>
 				<Panel
-					heading="Biggest similarity groups"
+					heading="Biggest groups"
 					actions={
-						<TextLink href={buildHref("groups")} $status="accent" $underline={false}>
+						<TextLink href={buildHref("findings")} $status="accent" $underline={false}>
 							all groups →
 						</TextLink>
 					}

@@ -18,6 +18,8 @@ export interface ReportShellProps {
 	legend?: readonly { key: string; label: React.ReactNode; status?: string; title?: string }[];
 	/** The line the legend opens with — the page's own counts, before the swatches. */
 	legendLead?: React.ReactNode;
+	/** The run facts the page header carries for a reader that cannot see it. */
+	meta?: { tool?: string; version?: string; files?: number; entities?: number };
 	children?: React.ReactNode;
 }
 
@@ -30,7 +32,7 @@ export interface ReportShellProps {
  * as data. Every colour is a contract field of the zone theme the report root
  * installs, so the same shell paints the page and, one zone down, a panel.
  */
-export const ReportShell = ({ subject, caption, tabs, legend, legendLead, children }: ReportShellProps) => {
+export const ReportShell = ({ subject, caption, tabs, legend, legendLead, meta, children }: ReportShellProps) => {
 	const entries = (legend ?? []).map((entry) => ({
 		key: entry.key,
 		label: entry.label,
@@ -43,11 +45,19 @@ export const ReportShell = ({ subject, caption, tabs, legend, legendLead, childr
 			{/* The report root owns the page reset: one copy, in the shell every
 			    report renders, instead of one per product entry point. */}
 			<GlobalStyles />
-			<PageHeader title={subject} aside={caption} />
+			<div
+				data-testid="header"
+				data-tool={meta?.tool}
+				data-version={meta?.version}
+				data-files={meta?.files}
+				data-entities={meta?.entities}
+			>
+				<PageHeader title={subject} aside={caption} />
+			</div>
 			<NavTabs tabs={tabs} />
 			<Main>{children}</Main>
 			{entries.length > 0 ? (
-				<LegendBar>
+				<LegendBar data-testid="legend">
 					<DiffLegend entries={entries}>{legendLead}</DiffLegend>
 				</LegendBar>
 			) : null}

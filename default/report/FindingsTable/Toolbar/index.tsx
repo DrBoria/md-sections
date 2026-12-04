@@ -56,16 +56,38 @@ export const FindingsToolbar = ({
 	dirty,
 	onReset,
 }: FindingsToolbarProps) => {
+	// Every kind keeps its chip, a zero one included: the chip states the count the
+	// run produced, and a filter a reader cannot click is worse than a zero.
+	const countOf = (value: string): number => byKind.find((entry) => entry.value === value)?.count ?? 0;
+	const total = kinds.reduce((sum, value) => sum + countOf(value), 0);
 	const kindChips: React.ReactNode[] = [
-		<Chip key="all" as="button" $active={kind === "all"} onClick={() => onKind("all")}>
+		<Chip
+			key="all"
+			as="button"
+			$active={kind === "all"}
+			onClick={() => onKind("all")}
+			data-testid="kind-chip"
+			data-kind="all"
+			data-count={total}
+			aria-pressed={kind === "all"}
+		>
 			all
 		</Chip>,
 	];
 	for (const value of kinds) {
-		const count = byKind.find((entry) => entry.value === value)?.count ?? 0;
-		if (count === 0 && kind !== value) continue;
+		const count = countOf(value);
 		kindChips.push(
-			<Chip key={value} as="button" $active={kind === value} $status={statusOf(value)} onClick={() => onKind(value)}>
+			<Chip
+				key={value}
+				as="button"
+				$active={kind === value}
+				$status={statusOf(value)}
+				onClick={() => onKind(value)}
+				data-testid="kind-chip"
+				data-kind={value}
+				data-count={count}
+				aria-pressed={kind === value}
+			>
 				{value} ({count})
 			</Chip>,
 		);
@@ -75,6 +97,7 @@ export const FindingsToolbar = ({
 		<SliderField
 			key={signal.key}
 			id={`floor-${signal.key}`}
+			data-testid={`floor-${signal.key}`}
 			label={<SubtleText>{signal.short ?? signal.label}</SubtleText>}
 			status={statusOf(signal.key)}
 			value={floors[signal.key] ?? 0}
@@ -104,6 +127,8 @@ export const FindingsToolbar = ({
 					controls: (
 						<Row>
 							<Select
+								data-testid="sort"
+								data-value={chosen?.value ?? ""}
 								options={sortOptions}
 								value={chosen}
 								onChange={(option) => onSort(String(option?.value ?? sort))}

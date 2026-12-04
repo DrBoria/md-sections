@@ -54,6 +54,10 @@ export const FolderStructure = (props: FolderStructureProps): ReactElement => {
 		accentOf,
 		listMaxHeight = "200px",
 		filterPlaceholder = "Filter folders…",
+		treeAttrs,
+		nodeAttrs,
+		rowAttrs,
+		detailAttrs,
 	} = props;
 
 	const theme = useTheme();
@@ -81,34 +85,39 @@ export const FolderStructure = (props: FolderStructureProps): ReactElement => {
 					placeholder={filterPlaceholder}
 					aria-label={filterPlaceholder}
 				/>
-				<div style={{ marginTop: theme.offsets.elementContent }}>
+				<div style={{ marginTop: theme.offsets.elementContent }} {...treeAttrs?.(root)}>
 					{visible.length === 0 ? (
 						<Empty $ink={chrome.faint}>No folders.</Empty>
 					) : (
-						visible.map((node) => (
-							<Node
-								key={node.path}
-								href={hrefForFolder(node.path)}
-								$depth={node.depth}
-								$active={selected !== null && selected.path === node.path}
-							>
-								<NodeHead>
-									<Name>{node.name}</Name>
-									<Counts>
-										{badges.map((badge) =>
-											(node.counts[badge.key] ?? 0) > 0 ? (
-												<CountBadge key={badge.key} $bg={badge.background} $ink={badge.content}>
-													{node.counts[badge.key]} {badge.label}
-												</CountBadge>
-											) : null,
-										)}
-										<CountBadge $bg={theme.colors.overlay} $ink={theme.colors.sectionContent}>
-											{node.counts.total}
-										</CountBadge>
-									</Counts>
-								</NodeHead>
-							</Node>
-						))
+						visible.map((node) => {
+							const active = selected !== null && selected.path === node.path;
+
+							return (
+								<Node
+									key={node.path}
+									href={hrefForFolder(node.path)}
+									$depth={node.depth}
+									$active={active}
+									{...nodeAttrs?.(node, active)}
+								>
+									<NodeHead>
+										<Name>{node.name}</Name>
+										<Counts>
+											{badges.map((badge) =>
+												(node.counts[badge.key] ?? 0) > 0 ? (
+													<CountBadge key={badge.key} $bg={badge.background} $ink={badge.content}>
+														{node.counts[badge.key]} {badge.label}
+													</CountBadge>
+												) : null,
+											)}
+											<CountBadge $bg={theme.colors.overlay} $ink={theme.colors.sectionContent}>
+												{node.counts.total}
+											</CountBadge>
+										</Counts>
+									</NodeHead>
+								</Node>
+							);
+						})
 					)}
 				</div>
 			</Panel>
@@ -131,6 +140,7 @@ export const FolderStructure = (props: FolderStructureProps): ReactElement => {
 											$color={accentOf?.(entry.finding)}
 											$ink={theme.colors.sectionContent}
 											$dim={chrome.dim}
+											{...rowAttrs?.(entry.finding, active)}
 										>
 											{renderFinding?.(entry.finding, active)}
 										</FindingLink>
@@ -139,7 +149,9 @@ export const FolderStructure = (props: FolderStructureProps): ReactElement => {
 							</FindingList>
 						</Panel>
 						{focused && renderDetail ? (
-							<Panel $accent={accentOf?.(focused.finding)}>{renderDetail(focused.finding)}</Panel>
+							<Panel $accent={accentOf?.(focused.finding)} {...detailAttrs?.(focused.finding)}>
+								{renderDetail(focused.finding)}
+							</Panel>
 						) : null}
 					</>
 				) : (

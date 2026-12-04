@@ -47,6 +47,13 @@ export const BoardColumns = ({
 					<div key={column.id} style={{ display: "contents" }}>
 						<Cell
 							data-column={column.id}
+							data-testid={
+								column.id === "0" ? "diff-column-a" : column.id === "1" ? "diff-column-b" : undefined
+							}
+							data-path={column.path}
+							data-start-line={column.startLine}
+							data-scroll-x={column.scrollX}
+							data-scroll-y={column.scrollY}
 							$cap={column.cap === true}
 							$bounded={config.boardHeight !== undefined}
 							$zPlate={chrome.zPlate}

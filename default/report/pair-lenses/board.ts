@@ -10,7 +10,7 @@
 // This is the uu engine: it lives in `./report/pair-lenses` because a report that
 // compares components (a snapshot) or entities (a link table) never draws it.
 
-import type { LegacyColumn, LegacyConnection } from "@md-code/sections/default/data-display/CodeDiff/model/index";
+import type { LegacyConnection } from "@md-code/sections/default/data-display/CodeDiff/model/index";
 import type { LaneConnection, LaneKey } from "@md-code/sections/default/report/model/lanes/correspondence";
 import { correspondencesOf } from "@md-code/sections/default/report/model/lanes/correspondence";
 import type { FlowInk, FlowView } from "@md-code/sections/default/report/model/lanes/flow";
@@ -18,16 +18,20 @@ import { flowOf } from "@md-code/sections/default/report/model/lanes/flow";
 import { astColumnsOf, astConnectionsOf } from "@md-code/sections/default/report/model/lanes/ast";
 import type { PaintedColumn, PaintedMark } from "@md-code/sections/default/report/model/pair/marks";
 import { columnOf } from "@md-code/sections/default/report/model/lanes/paint";
+import { withCorridor } from "@md-code/sections/default/report/model/lanes/paint";
 import type { ReportPair, ReportPairRow } from "@md-code/sections/default/report/model/types";
 import type { LaneLike, PairBoardView, PairLanesContext } from "@md-code/sections/default/report/PairBrowser/view";
 import { legacyConnections } from "@md-code/sections/default/report/PairBrowser/view";
-
-const AST_PLAIN = new Set(["1", "2", "3"]);
 
 const LANE_KEY: Readonly<Record<string, LaneKey>> = {
 	structure: "structureConnections",
 	controlFlow: "controlFlowConnections",
 };
+
+/** The widest corridor a board of correspondence lenses gives the reader's pick:
+ *  the numbered strip in the middle is a caption, and two full-width corridors
+ *  around it would leave the code no room. */
+const FLOW_CORRIDOR_MAX = 110;
 
 /** A pair's rows, flattened: a nested row's inner lines are the real ones. */
 const flattenRows = (pair: ReportPair | undefined): readonly ReportPairRow[] => {
@@ -80,32 +84,25 @@ export const lanesOf = (pair: ReportPair, mode: string, { gutter, ink }: PairLan
 	const source = meta.map((_, index) =>
 		columnOf(rows, index, meta.length, pair, chosen, paintNames, marksAtFor(String(index)), notesAtFor(String(index))),
 	);
+	const linked = source.map((column) => ({ ...column, scrollX: "source", scrollY: "source" }));
+	// A BOARD STATES ITS OWN FRAME: the AST builder frames its five columns itself,
+	// and every other layout gets one corridor per GAP — N columns → N−1 corridors.
 	const columns: readonly PaintedColumn[] = ast
 		? astColumnsOf(rows, pair, chosen, marksAtFor)
 		: flow?.column == null
-			? source
-			: [{ ...source[0], ratio: 2 }, flow.column, { ...source[1], ratio: 2 }];
+			? withCorridor(linked, gutter)
+			: withCorridor(
+					[{ ...linked[0], ratio: 2 }, flow.column, { ...linked[1], ratio: 2 }],
+					Math.min(gutter, FLOW_CORRIDOR_MAX),
+				);
 	const lanes: readonly LaneLike[] | readonly LaneConnection[] =
 		lanesOfAst !== null
 			? lanesOfAst
 			: flow === null
 				? connections
 				: [...flow.connections, ...connections.filter((conn: LaneConnection) => conn.tone === "differs")];
-	// The trees scroll together on BOTH axes; each code column scrolls with its own
-	// side; a tree never drags code sideways.
-	const sync = ast
-		? [
-				{ columns: ["1", "3"], axis: "xy" as const },
-				{ columns: ["0", "4"], axis: "xy" as const },
-				{ columns: ["0", "2", "4"], axis: "y" as const },
-			]
-		: [{ columns: (columns as readonly LegacyColumn[]).map((column) => column.id), axis: "xy" as const }];
-
 	return {
 		columns,
 		connections: legacyConnections(lanes as readonly LaneLike[]) as readonly LegacyConnection[],
-		corridor: ast ? 70 : flow === null ? gutter : Math.min(gutter, 110),
-		plain: ast ? AST_PLAIN : new Set<string>(),
-		sync,
 	};
 };

@@ -10,9 +10,12 @@ import { Highlighted } from "@md-code/components/typography";
 import { buildHref } from "@md-code/sections/default/report/model/hash";
 import { scorePillsOf } from "@md-code/sections/default/report/model/score";
 import { confidenceOf } from "@md-code/sections/default/report/model/table";
+import { entityId } from "@md-code/sections/default/report/model/entity";
 import type { ReportFinding } from "@md-code/sections/default/report/model/types";
 import { fixed, location } from "@md-code/utils/format";
 import React from "react";
+
+import { RowGroup } from "./styles";
 
 // One row of the findings table: what the run concluded about a finding, the two
 // names, the confidence, the per-group scores and the way in. The row owns no
@@ -30,6 +33,17 @@ const viewable = (finding: ReportFinding): boolean =>
 const diffLabel = (finding: ReportFinding): string =>
 	finding.pairId ? "open cluster pair →" : finding.hasPair ? "open diff →" : "open details →";
 
+/** The comparison group that contributed most to the verdict, among the applied ones. */
+const topSignalOf = (finding: ReportFinding): string | undefined => {
+	let top: { key: string; score: number } | undefined;
+	for (const signal of finding.decision?.signals ?? []) {
+		if (!signal.applied) continue;
+		if (top === undefined || signal.score > top.score) top = { key: signal.key, score: signal.score };
+	}
+
+	return top?.key;
+};
+
 export interface FindingsRowProps {
 	finding: ReportFinding;
 	/** A finding kind or signal key → a key of the nearest zone's status map. */
@@ -41,15 +55,30 @@ export interface FindingsRowProps {
 /**
  * One finding, drawn in the table's six columns: the kind chips, the two names
  * with their paths, the confidence, the signal pills and the way into the pair.
- * It is a fragment of cells, not a box — the table's own grid places them.
+ * The cells are the table's grid items; the box around them exists so the row
+ * can be named and read as one node.
  */
 export const FindingsRow = ({ finding, statusOf, clusters = false }: FindingsRowProps) => {
 	const left = representativeOf(finding);
 	const confidence = fixed(clusters ? confidenceOf(finding) : (finding.confidence ?? Number.NaN));
+	const members = finding.members ?? [];
 
 	return (
-		<>
-			<ContentCell>
+		<RowGroup
+			data-testid="finding-row"
+			data-finding-id={finding.id}
+			data-a={entityId(finding.left)}
+			data-b={entityId(finding.right)}
+			data-kind={finding.kind ?? ""}
+			data-tier={finding.tier ?? ""}
+			data-confidence={confidence}
+			data-top-signal={topSignalOf(finding)}
+			data-group-id={finding.groupId}
+			data-members={members.length > 0 ? members.length : undefined}
+			data-pairs={finding.pairs}
+			data-canonical={finding.kind === "group" && finding.left ? entityId(finding.left) : undefined}
+		>
+			<ContentCell data-testid="cell-kind">
 				<Row>
 					{finding.label ? (
 						<Chip $status={statusOf(finding.kind ?? "")} $nowrap>
@@ -57,13 +86,18 @@ export const FindingsRow = ({ finding, statusOf, clusters = false }: FindingsRow
 						</Chip>
 					) : null}
 					{finding.severityLabel ? (
-						<Chip $status={statusOf(finding.severity ?? "")} $nowrap>
+						<Chip
+							$status={statusOf(finding.severity ?? "")}
+							$nowrap
+							data-testid="severity-badge"
+							data-tier={finding.tier ?? ""}
+						>
 							{finding.severityLabel}
 						</Chip>
 					) : null}
 				</Row>
 			</ContentCell>
-			<ContentCell>
+			<ContentCell data-testid="cell-a">
 				<Column>
 					<Highlighted>{left?.name ?? "—"}</Highlighted>
 					<MonoText $tone="faint" $size="small">
@@ -71,23 +105,21 @@ export const FindingsRow = ({ finding, statusOf, clusters = false }: FindingsRow
 					</MonoText>
 				</Column>
 			</ContentCell>
-			<ContentCell>
+			<ContentCell data-testid="cell-b">
 				<Column>
-					<Highlighted>
-						{finding.right?.name ?? (finding.members ? `↔ ${finding.members.length} members` : "—")}
-					</Highlighted>
+					<Highlighted>{finding.right?.name ?? (finding.members ? `↔ ${finding.members.length} members` : "—")}</Highlighted>
 					<MonoText $tone="faint" $size="small">
 						{finding.right ? location(finding.right) : ""}
 					</MonoText>
 				</Column>
 			</ContentCell>
-			<ContentCell>
+			<ContentCell data-testid="cell-confidence">
 				<Highlighted>{confidence}</Highlighted>
 			</ContentCell>
-			<ContentCell>
+			<ContentCell data-testid="cell-signals">
 				<ScorePills items={scorePillsOf(finding, statusOf)} />
 			</ContentCell>
-			<ContentCell>
+			<ContentCell data-testid="cell-diff">
 				{viewable(finding) ? (
 					<TextLink href={buildHref("pair", { id: finding.pairId ?? finding.id })} $status="accent">
 						{diffLabel(finding)}
@@ -96,6 +128,6 @@ export const FindingsRow = ({ finding, statusOf, clusters = false }: FindingsRow
 					<SubtleText>—</SubtleText>
 				)}
 			</ContentCell>
-		</>
+		</RowGroup>
 	);
 };

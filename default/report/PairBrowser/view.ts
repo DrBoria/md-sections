@@ -17,19 +17,16 @@ import type {
 	LegacyConnection,
 } from "@md-code/sections/default/data-display/CodeDiff/model/index";
 import type { FlowInk } from "@md-code/sections/default/report/model/lanes/flow";
-import type { SnapshotBoard, SnapshotDeps } from "@md-code/sections/default/report/model/pair/snapshot/board";
+import type { SnapshotDeps } from "@md-code/sections/default/report/model/pair/snapshot/board";
 import type { ReportPair } from "@md-code/sections/default/report/model/types";
 
-/** Everything the board needs for one pair and one mode, already arranged. */
+/** Everything the board needs for one pair and one mode, already arranged: each
+ *  column states its own `plain` flag and its own `corridor` width. */
 export interface PairBoardView {
 	readonly columns: readonly LegacyColumn[];
 	readonly connections: readonly LegacyConnection[];
-	/** The width of the corridor after every column but the last. */
-	readonly corridor: number;
-	/** The columns whose text is NOT source (a tree, a number, a snapshot). */
-	readonly plain: ReadonlySet<string>;
 	/** Which columns scroll together; a missing group means the default. */
-	readonly sync: readonly { readonly columns: readonly string[]; readonly axis: "x" | "y" | "xy" }[];
+	readonly sync?: readonly { readonly columns: readonly string[]; readonly axis: "x" | "y" | "xy" }[];
 }
 
 /** What a lanes engine needs to know about the board it draws into. */
@@ -38,47 +35,30 @@ export interface PairLanesContext {
 	readonly gutter: number;
 	/** The two inks of the control-flow strip, read from the zone theme by the board. */
 	readonly ink: FlowInk;
+	/** The matcher rules a snapshot board cannot own (CSS comparison, similarity). */
+	readonly deps?: SnapshotDeps;
 }
 
 /**
- * The engine a report hands in for the modes the core cannot compute by itself.
- *
- * `signature`, `structure`, the AST tree and the control-flow strip are a DOMAIN
- * MATCHER's business: a product that compares ASTs brings the lanes board, a
- * product that compares rendered snapshots brings the five-column board, a
- * product that compares by a LINK TABLE brings the two source columns with the
- * lanes the table names. The section draws them but does not own them, so the
- * functions arrive as props and a report never downloads a board it does not draw.
+ * The ONE entry of a pair engine: every mode of every domain, arranged by the
+ * report. It returns the whole board — the columns (of any number, each carrying
+ * its own scroll keys, its own `plain` flag and its own corridor width) — or
+ * `null` when the mode has no board.
  */
 export interface PairEngine {
-	/** `structure`/`a11y`/`styles` on a pair that carries snapshots. */
-	snapshot?: (pair: ReportPair, mode: string, deps?: SnapshotDeps) => SnapshotBoard | null;
-	/**
-	 * Every mode of a pair whose comparison is a LINK TABLE (a component, an
-	 * entity): the two source columns with the lanes the table names.
-	 */
-	board?: (
-		pair: ReportPair,
-		mode: string,
-	) => { readonly columns: readonly LegacyColumn[]; readonly connections: readonly LegacyConnection[] } | null;
-	/**
-	 * Every mode of a pair compared by CORRESPONDENCE RANGES in the payload (a
-	 * util pair): the two source columns, the lanes the payload names, a tree or a
-	 * numbered strip in the middle when the mode is `ast`/`controlFlow`.
-	 */
 	lanes?: (pair: ReportPair, mode: string, context: PairLanesContext) => PairBoardView | null;
 }
-
-/** The modes a snapshot pair draws as five columns; every other mode is source. */
-export const SNAPSHOT_MODES: ReadonlySet<string> = new Set(["structure", "a11y", "styles"]);
-const SNAPSHOT_PLAIN = new Set(["1", "2", "3"]);
 
 /** One connection, in the shape the board's legacy adapter reads. */
 export interface LaneLike {
 	readonly id?: string;
 	readonly tone?: string;
 	readonly label?: string | null;
-	readonly ends?: readonly { column: string; items: readonly (string | number)[] }[];
+	readonly ends?: readonly {
+		column: string;
+		items: readonly (string | number)[];
+		gap?: { after?: string | number; before?: string | number };
+	}[];
 	readonly marks?: readonly {
 		column: string | number;
 		line: string | number;
@@ -95,7 +75,11 @@ export const legacyConnections = (lanes: readonly LaneLike[]): LegacyConnection[
 		id: lane.id ?? "",
 		...(lane.tone === undefined ? {} : { tone: lane.tone }),
 		...(lane.label == null ? {} : { label: lane.label }),
-		ends: (lane.ends ?? []).map((end) => ({ column: end.column, items: end.items.map(String) })),
+		ends: (lane.ends ?? []).map((end) => ({
+			column: end.column,
+			items: end.items.map(String),
+			...(end.gap === undefined ? {} : { gap: end.gap }),
+		})),
 		marks: (lane.marks ?? []).map((mark) => ({
 			column: String(mark.column),
 			line: String(mark.line),
@@ -130,41 +114,9 @@ export const viewOf = (
 ): PairBoardView | null => {
 	if (!pair) return null;
 
-	// A pair with snapshots is compared on what the framework BUILDS from the
-	// component (`structure`, `a11y`) or on its resolved CSS (`styles`): five
-	// columns, the middle one a match. The CSS comparison is a matcher rule the
-	// section cannot own, so the report hands its own in.
-	if (pair.snapshots && engine?.snapshot && SNAPSHOT_MODES.has(mode)) {
-		const snapshot = engine.snapshot(pair, mode, deps);
-		if (snapshot !== null) {
-			return {
-				columns: snapshot.columns,
-				connections: legacyConnections(snapshot.connections),
-				corridor: 70,
-				plain: SNAPSHOT_PLAIN,
-				sync: [
-					{ columns: ["1", "3"], axis: "xy" },
-					{ columns: ["0", "4"], axis: "xy" },
-					{ columns: ["0", "2", "4"], axis: "y" },
-				],
-			};
-		}
-	}
-
-	// A pair whose comparison is a LINK TABLE draws the two source columns with the
-	// lanes the table names — the rules of that table are the report's, so they
-	// arrive through the engine and a report that compares by correspondence lines
-	// downloads none of it.
-	const linked = engine?.board?.(pair, mode);
-	if (linked) {
-		return {
-			columns: linked.columns,
-			connections: linked.connections,
-			corridor: gutter,
-			plain: new Set<string>(),
-			sync: [{ columns: ["0", "1"], axis: "xy" }],
-		};
-	}
-
-	return engine?.lanes?.(pair, mode, { gutter, ink }) ?? null;
+	// ONE WAY: the engine arranges the whole board. Which columns are plain and how
+	// wide each corridor is are the columns' own facts, never a rule about the mode.
+	return (
+		engine?.lanes?.(pair, mode, { gutter, ink, ...(deps === undefined ? {} : { deps }) }) ?? null
+	);
 };

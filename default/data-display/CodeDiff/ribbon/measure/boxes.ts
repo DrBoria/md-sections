@@ -67,23 +67,6 @@ const endBox = (boxes: readonly Box[]): Box => ({
 	right: Math.max(...boxes.map((b) => b.right)),
 });
 
-/** ONE closed strip covering both rows (outer edge → outer edge) and the
- *  corridor between them — the N-end connector, same one-entity rule. */
-const connectorPath = (a: Box, b: Box, edges: { ax: number; bx: number; al: number; br: number }): string => {
-	const { ax, bx, al, br } = edges;
-	const mid = round((ax + bx) / 2);
-	return [
-		`M ${round(al)} ${round(a.top)}`,
-		`L ${round(ax)} ${round(a.top)}`,
-		`C ${mid} ${round(a.top)} ${mid} ${round(b.top)} ${round(bx)} ${round(b.top)}`,
-		`L ${round(br)} ${round(b.top)}`,
-		`L ${round(br)} ${round(b.bottom)}`,
-		`L ${round(bx)} ${round(b.bottom)}`,
-		`C ${mid} ${round(b.bottom)} ${mid} ${round(a.bottom)} ${round(ax)} ${round(a.bottom)}`,
-		`L ${round(al)} ${round(a.bottom)}`,
-		"Z",
-	].join(" ");
-};
 
 /** Only REAL row boxes anchor a ribbon: a fold's zero-height point is not a row. */
 const realBoxes = (
@@ -166,6 +149,24 @@ const endEdges = (end: MeasuredEnd, ctx: PairContext, side: "left" | "right"): {
 		return side === "left" ? { corridor: own.right, outer: own.left } : { corridor: own.left, outer: own.right };
 
 	return side === "left" ? { corridor: col.right, outer: col.left } : { corridor: col.left, outer: col.right };
+};
+
+/** ONE closed strip covering both rows (outer edge → outer edge) and the
+ *  corridor between them — the N-end connector, same one-entity rule. */
+const connectorPath = (a: Box, b: Box, edges: { ax: number; bx: number; al: number; br: number }): string => {
+	const { ax, bx, al, br } = edges;
+	const mid = round((ax + bx) / 2);
+	return [
+		`M ${round(al)} ${round(a.top)}`,
+		`L ${round(ax)} ${round(a.top)}`,
+		`C ${mid} ${round(a.top)} ${mid} ${round(b.top)} ${round(bx)} ${round(b.top)}`,
+		`L ${round(br)} ${round(b.top)}`,
+		`L ${round(br)} ${round(b.bottom)}`,
+		`L ${round(bx)} ${round(b.bottom)}`,
+		`C ${mid} ${round(b.bottom)} ${mid} ${round(a.bottom)} ${round(ax)} ${round(a.bottom)}`,
+		`L ${round(al)} ${round(a.bottom)}`,
+		"Z",
+	].join(" ");
 };
 
 /** The waist inputs for a pair of ends (the corridor the label rides). */

@@ -1,5 +1,6 @@
 import { Empty } from "@md-code/components/empty";
 import { SubtleText } from "@md-code/components/subtle-text";
+import { entityId } from "@md-code/sections/default/report/model/entity";
 import { Panel } from "@md-code/sections/default/report/Panel/index";
 import { Chip } from "@md-code/components/chip";
 import { fixed, location } from "@md-code/utils/format";
@@ -65,6 +66,11 @@ export const PairPanel = ({
 	return (
 		<>
 			<Panel
+				data-testid="pair-panel"
+				data-finding-id={finding.id}
+				data-kind={finding.kind ?? ""}
+				data-tier={finding.tier ?? ""}
+				data-confidence={fixed(finding.confidence ?? Number.NaN)}
 				$status={statusOf(finding.kind ?? "")}
 				heading={
 					<>
@@ -75,7 +81,12 @@ export const PairPanel = ({
 					<>
 						{finding.label ? <Chip $status={statusOf(finding.kind ?? "")}>{finding.label}</Chip> : null}
 						{finding.severityLabel ? (
-							<Chip $status={statusOf(finding.severity ?? "")} $nowrap>
+							<Chip
+								$status={statusOf(finding.severity ?? "")}
+								$nowrap
+								data-testid="severity-badge"
+								data-tier={finding.tier ?? ""}
+							>
 								{finding.severityLabel}
 							</Chip>
 						) : null}
@@ -92,20 +103,42 @@ export const PairPanel = ({
 					</>
 				}
 			>
-				<Message>{finding.message}</Message>
+				<Message data-testid="pair-message">{finding.message}</Message>
 				<Locs>
-					<span>
+					<span
+						data-testid="pair-loc-a"
+						data-path={finding.left?.path ?? ""}
+						data-line={finding.left?.line ?? ""}
+					>
 						local <Loc>{location(finding.left)}</Loc>
 					</span>
-					<span>
+					<span
+						data-testid="pair-loc-b"
+						data-path={finding.right?.path ?? ""}
+						data-line={finding.right?.line ?? ""}
+					>
 						canonical <Loc>{location(finding.right)}</Loc>
 					</span>
 				</Locs>
 				{clusterMembers.length > 0 ? (
-					<Switcher>
+					<Switcher
+						data-testid="member-switcher"
+						data-count={clusterMembers.length}
+						data-canonical={entityId(finding.left)}
+					>
 						<SwitcherLabel>right column</SwitcherLabel>
 						{clusterMembers.map((member) => (
-							<MemberTab key={member.id} href={hrefOf(member.id)} $active={member.id === finding.id}>
+							<MemberTab
+								key={member.id}
+								href={hrefOf(member.id)}
+								$active={member.id === finding.id}
+								data-testid="member-tab"
+								data-member={entityId(member)}
+								data-finding-id={member.id}
+								data-confidence={fixed(member.confidence ?? Number.NaN)}
+								data-line={member.line ?? ""}
+								aria-current={member.id === finding.id ? "true" : undefined}
+							>
 								<strong>{member.name ?? "—"}</strong>
 								<MemberMeta>
 									{ellipsisPath(member.path, 2)}:{member.line ?? "?"} · {fixed(member.confidence ?? Number.NaN)}

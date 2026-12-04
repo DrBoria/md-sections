@@ -51,6 +51,8 @@ export const codeColumnOf = (
 	kind: "items",
 	mirrored: side === 1,
 	ratio: 2,
+	scrollX: "code",
+	scrollY: "code",
 	path,
 	items: rows.flatMap((row): PaintedItem[] => {
 		const cell = row.cells?.[side];
@@ -117,6 +119,8 @@ export const snapshotColumnOf = (
 	kind: "items",
 	mirrored,
 	ratio: 1,
+	scrollX: "tree",
+	scrollY: "tree",
 	cap: true,
 	items: rows.map((row) => ({
 		id: row.id,
@@ -136,11 +140,15 @@ export const matchColumnOf = (
 	items: readonly { id: string; text: string; line?: string | null; indent?: number; blockParent?: boolean; label?: string | null }[],
 	id = "2",
 	mirrored = false,
+	scrollX?: string,
+	scrollY = "code",
 ): PaintedColumn => ({
 	id,
 	kind: "items",
 	mirrored,
 	ratio: 1,
+	scrollY,
+	...(scrollX === undefined ? {} : { scrollX }),
 	items: items.map((item) => ({
 		id: item.id,
 		text: item.text,

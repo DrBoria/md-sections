@@ -16,6 +16,10 @@ import type {
 import { marksFor } from "@md-code/sections/default/report/model/pair/marks";
 import { flatten, spanOf, textOf } from "@md-code/sections/default/report/model/pair/text";
 import type { ReportPair } from "@md-code/sections/default/report/model/types";
+import type {
+	PairBoardView,
+	PairLanesContext,
+} from "@md-code/sections/default/report/PairBrowser/view";
 
 /** One column of items: only the rows that carry a cell in this column. */
 const columnOf = (
@@ -25,6 +29,7 @@ const columnOf = (
 	path: string | undefined,
 	parentLine: number | string | undefined,
 	blockParent: boolean,
+	corridor?: number,
 ): LegacyColumn => {
 	const items: LegacyItem[] = [];
 	for (const row of rows) {
@@ -47,15 +52,17 @@ const columnOf = (
 		id: String(index),
 		mirrored: index >= 1,
 		path,
+		scrollX: "source",
+		scrollY: "source",
+		...(corridor === undefined ? {} : { corridor }),
+		...(typeof parentLine === "number" ? { startLine: parentLine } : {}),
 		items,
 	};
 };
 
 /** Everything one pair needs to be drawn: the aligned rows, the lanes, the columns. */
-export interface PairBoard {
+export interface PairBoard extends PairBoardView {
 	readonly rows: readonly LineRow[];
-	readonly connections: readonly Ribbon[];
-	readonly columns: readonly LegacyColumn[];
 }
 
 export interface PairBoardOptions {
@@ -74,20 +81,24 @@ export interface PairBoardOptions {
  * Rows carry NO background tint: ribbons and word marks show the comparison, not
  * a wash.
  */
-export const buildPairBoard = (pair: ReportPair, signal: string, options?: PairBoardOptions): PairBoard => {
+export const buildPairBoard = (
+	pair: ReportPair,
+	signal: string,
+	context?: Partial<PairLanesContext> & Partial<PairBoardOptions>,
+): PairBoard => {
 	const { rows } = diffLines(spanOf(pair.left), spanOf(pair.right));
 	const flat = flatten(rows);
 	const columns = ["0", "1"];
 	const links: readonly MemberLink[] = pair.links?.[signal] ?? [];
 	const lanes = resolveLanes(flat, columns, links);
 	const paths = pair.columns ?? [{}, {}];
-	const blockParent = options?.blockParent === true;
+	const blockParent = context?.blockParent === true;
 
 	return {
 		rows,
 		connections: lanes,
 		columns: [
-			columnOf(flat, lanes, 0, paths[0]?.path, pair.left?.startLine, blockParent),
+			columnOf(flat, lanes, 0, paths[0]?.path, pair.left?.startLine, blockParent, context?.gutter ?? 220),
 			columnOf(flat, lanes, 1, paths[1]?.path, pair.right?.startLine, blockParent),
 		],
 	};

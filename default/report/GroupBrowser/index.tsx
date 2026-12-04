@@ -128,7 +128,7 @@ export const GroupBrowser = ({
 				{selected ? (
 					<>
 						<Panel
-							heading={selected.name}
+							heading={selected.label ?? selected.name}
 							actions={
 								<>
 									<Chip $status={statusOf("violet")}>{selected.kind}</Chip>

@@ -101,10 +101,14 @@ export const flowOf = (pair: ReportPair | null | undefined, chosen: Set<string>,
 					id: FLOW_COLUMN,
 					kind: "items",
 					mirrored: false,
+					// A CAPTION strip, not source: the owner's tokenizer must not run on it.
+					plain: true,
 					// A FIXED narrow strip: the numbers are a caption, and every pixel it takes is
 					// a pixel the code loses. It has its OWN ids (a number is not a line), because
 					// the ribbons name them.
 					width: 160,
+					scrollX: "source",
+					scrollY: "source",
 					items: steps.map((step) => ({
 						id: step.id,
 						text: "",

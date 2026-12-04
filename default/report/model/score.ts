@@ -95,6 +95,9 @@ export const scorePillsOf = (finding: ReportFinding, statusOf: StatusOf): readon
 			title: `${signal.label} ${fixed(signal.score)} · ${percent(signal.weight)}% weight · ${percent(
 				signal.contribution,
 			)}% of the verdict`,
+			weight: signal.weight,
+			contribution: signal.contribution,
+			applied: signal.applied,
 		});
 	}
 

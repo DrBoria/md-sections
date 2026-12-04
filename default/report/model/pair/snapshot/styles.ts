@@ -8,7 +8,7 @@
 // an element role is a matcher rule), so the comparator is INJECTED.
 
 import type { PaintedColumn } from "@md-code/sections/default/report/model/pair/marks";
-import type { ReportPair } from "@md-code/sections/default/report/model/types";
+import type { ReportPair, ReportPairEnd } from "@md-code/sections/default/report/model/types";
 import {
 	codeColumnOf,
 	codeMark,
@@ -112,6 +112,9 @@ export const buildStylesBoard = (
 		if (rightSnapMark) marks.push({ column: "3", line: rightHeader, ...rightSnapMark });
 		twinsOf(marks, "1", "3");
 
+		const leftCode = codeMark(rows, 0, nodePair.left);
+		const rightCode = codeMark(rows, 1, nodePair.right);
+
 		cmp.rows.forEach((row, position) => {
 			const leftId = `sp${index}l${position}`;
 			const rightId = `sp${index}r${position}`;
@@ -138,11 +141,23 @@ export const buildStylesBoard = (
 			if (centerMark) propMarks.push({ column: "2", line: midId, ...centerMark });
 			if (rightMark) propMarks.push({ column: "3", line: rightId, ...rightMark });
 			twinsOf(propMarks, "1", "3");
-			// A one-sided property keeps ONLY its own snapshot end (+ the match row), so its
-			// ribbon draws one body.
-			const propEnds = [{ column: "2", items: [midId] }];
-			if (row.left !== null) propEnds.unshift({ column: "1", items: [leftId] });
-			if (row.right !== null) propEnds.push({ column: "3", items: [rightId] });
+			// Every property lane runs along its OWN ROW through all three middle
+			// columns (the absent side shows that row as `prop: —`), so it goes
+			// parallel to the other lanes and never cuts across another row.
+			const propEnds: ReportPairEnd[] = [
+				{ column: "1", items: [leftId] },
+				{ column: "2", items: [midId] },
+				{ column: "3", items: [rightId] },
+			];
+			// A ONE-SIDED property reaches the code on BOTH sides, in an empty line
+			// next to its wrapper: the properties are listed BELOW its node row, so
+			// the empty line is the one below the wrapper's code line. The lane bends
+			// only there, in the corridor before each code column. A two-sided
+			// property is a plain correspondence and gets no empty end.
+			if (!shared) {
+				if (leftCode) propEnds.unshift({ column: "0", items: [], gap: { after: leftCode.line } });
+				if (rightCode) propEnds.push({ column: "4", items: [], gap: { after: rightCode.line } });
+			}
 			connections.push({
 				id: `style:${index}:p${position}`,
 				tone: shared ? "same" : "differs",
@@ -152,8 +167,6 @@ export const buildStylesBoard = (
 			});
 		});
 
-		const leftCode = codeMark(rows, 0, nodePair.left);
-		const rightCode = codeMark(rows, 1, nodePair.right);
 		if (leftCode) {
 			ends.unshift({ column: "0", items: [leftCode.line] });
 			marks.push({ column: "0", ...leftCode, ...(rightCode ? { twin: { column: "4", ...rightCode } } : {}) });
@@ -168,11 +181,11 @@ export const buildStylesBoard = (
 	});
 
 	const columns: PaintedColumn[] = [
-		codeColumnOf(rows, 0, "0", paths[0]?.path, marksByLine),
-		matchColumnOf(styleLeft, "1"),
-		matchColumnOf(matchItems, "2"),
-		matchColumnOf(styleRight, "3", true),
-		codeColumnOf(rows, 1, "4", paths[1]?.path, marksByLine),
+		{ ...codeColumnOf(rows, 0, "0", paths[0]?.path, marksByLine), corridor: 70 },
+		{ ...matchColumnOf(styleLeft, "1", false, "tree", "tree"), plain: true, corridor: 70 },
+		{ ...matchColumnOf(matchItems, "2"), plain: true, corridor: 70 },
+		{ ...matchColumnOf(styleRight, "3", true, "tree", "tree"), plain: true, corridor: 70 },
+		{ ...codeColumnOf(rows, 1, "4", paths[1]?.path, marksByLine) },
 	];
 
 	return { rows, connections, blocks: [], columns };

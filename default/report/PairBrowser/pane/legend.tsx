@@ -71,6 +71,9 @@ export const PairLegend = ({
 	percentOf,
 }: PairLegendProps) => {
 	const names = mode === "signature" ? (pair?.analysis?.signature?.names ?? null) : null;
+	const finiteScore = score !== undefined && Number.isFinite(score) ? score : undefined;
+	const finiteWeight = weight !== undefined && Number.isFinite(weight) ? weight : undefined;
+	const product = finiteScore === undefined || finiteWeight === undefined ? undefined : finiteScore * finiteWeight;
 	const words = names?.words?.common ?? [];
 	const evidence =
 		mode !== "signature"
@@ -82,7 +85,12 @@ export const PairLegend = ({
 					: evidenceOf(names, words);
 
 	return (
-		<LegendRow>
+		<LegendRow
+			data-testid="pair-legend"
+			data-score={finiteScore}
+			data-weight={finiteWeight}
+			data-product={product}
+		>
 			<LegendLine>
 				<Dot $status="same" /> red = correspondence · no % = 100% duplicate · with % = a partial duplicate at that
 				percent

@@ -69,7 +69,7 @@ export const PairDetail = ({
 				<OutputName>{title}</OutputName>
 				{note ? <span>{note}</span> : null}
 			</OutputHead>
-			<Output>{cli}</Output>
+			<Output data-testid="pair-cli">{cli}</Output>
 		</Panel>
 	);
 };

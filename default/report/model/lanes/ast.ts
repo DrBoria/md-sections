@@ -15,6 +15,7 @@
 import type { PairRange, ReportPair, ReportPairEnd, ReportPairRow, ReportPairSpan } from "@md-code/sections/default/report/model/types";
 import type { PaintedColumn, PaintedMark } from "@md-code/sections/default/report/model/pair/marks";
 import { columnOf } from "@md-code/sections/default/report/model/lanes/paint";
+import { withCorridor } from "@md-code/sections/default/report/model/lanes/paint";
 import { astItemsOf, astRootOf, eachNode } from "@md-code/sections/default/report/model/lanes/tree";
 import type { AstNode } from "@md-code/sections/default/report/model/lanes/tree";
 
@@ -49,13 +50,17 @@ export const astMatchOf = (pair: ReportPair | null | undefined): { id: string; t
 		.map((block) => ({ id: `m:${block.index}`, text: block.form })),
 ];
 
+/** The corridor of the AST frame: the tree strips are narrow captions, so every
+ *  gap of this layout is 70px whatever the reader picked for a source board. */
+const AST_CORRIDOR = 70;
+
 /** The five columns of the AST board, in drawing order. */
 export const astColumnsOf = (
 	list: readonly ReportPairRow[],
 	pair: ReportPair | null | undefined,
 	chosen: ReadonlySet<string>,
 	marksAtFor: (column: string) => ((line: string | number | undefined) => readonly PaintedMark[]) | null,
-): PaintedColumn[] => {
+): readonly PaintedColumn[] => {
 	// Each rendered column gets its OWN id and its share of the width — the board is
 	// laid out as `2fr 1.2fr 1fr 1.2fr 2fr`: code keeps the largest share, the trees a
 	// little more room for long syntax names. A tree column FITS its strip (`rubber`):
@@ -66,6 +71,8 @@ export const astColumnsOf = (
 		id,
 		mirrored,
 		ratio: 2,
+		scrollX: "code",
+		scrollY: "code",
 	});
 	const tree = (side: 0 | 1, id: string, mirrored: boolean): PaintedColumn => ({
 		id,
@@ -73,6 +80,9 @@ export const astColumnsOf = (
 		ratio: 1.2,
 		cap: true,
 		fit: "rubber",
+		plain: true,
+		scrollX: "tree",
+		scrollY: "tree",
 		items: astItemsOf(pair, side),
 	});
 	// The middle column is the MATCH, not the code: one row per piece, with what it is
@@ -83,11 +93,13 @@ export const astColumnsOf = (
 		mirrored: false,
 		ratio: 1,
 		fit: "rubber",
+		plain: true,
+		scrollY: "code",
 		items: astMatchOf(pair).map((entry) => ({ id: entry.id, text: entry.text })),
 	};
 
-	// 0 code · 1 tree · 2 match · 3 tree · 4 code
-	return [code(0, "0", false), tree(0, "1", false), match, tree(1, "3", true), code(1, "4", true)];
+	// 0 code · 1 tree · 2 match · 3 tree · 4 code — the frame states its own corridors.
+	return withCorridor([code(0, "0", false), tree(0, "1", false), match, tree(1, "3", true), code(1, "4", true)], AST_CORRIDOR);
 };
 
 // The kinds whose `columnEnd` is the CLOSING bracket, possibly on another row: their own
