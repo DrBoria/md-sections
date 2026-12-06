@@ -7,7 +7,7 @@ import type { TOption } from "@md-code/components/select";
 import { SliderField } from "@md-code/components/slider-field";
 import { SubtleText } from "@md-code/components/subtle-text";
 import { SORTS } from "@md-code/sections/default/report/model/table";
-import type { KindCount, ReportSignal } from "@md-code/sections/default/report/model/types";
+import type { ReportPageKind, ReportSignal } from "@md-code/sections/default/report/model/types";
 import React from "react";
 
 // The filter block under the search box: which kind, which comparison groups
@@ -16,10 +16,8 @@ import React from "react";
 // design system placed in a `FilterBar` line.
 
 export interface FindingsToolbarProps {
-	/** The kinds the filter offers, in reading order. */
-	kinds: readonly string[];
-	/** How many findings each kind has, by kind value. */
-	byKind: readonly KindCount[];
+	/** The three kinds the filter offers, with the label the report gives each. */
+	kinds: readonly ReportPageKind[];
 	/** The comparison groups the run scored, in reading order. */
 	signals: readonly ReportSignal[];
 	/** A finding kind or signal key → a key of the nearest zone's status map. */
@@ -44,7 +42,6 @@ const sortOptions: TOption[] = SORTS.map(([value, label]) => ({ value, label }))
 /** Kind chips, per-group floors and the order — one filter line each. */
 export const FindingsToolbar = ({
 	kinds,
-	byKind,
 	signals,
 	statusOf,
 	kind,
@@ -58,8 +55,7 @@ export const FindingsToolbar = ({
 }: FindingsToolbarProps) => {
 	// Every kind keeps its chip, a zero one included: the chip states the count the
 	// run produced, and a filter a reader cannot click is worse than a zero.
-	const countOf = (value: string): number => byKind.find((entry) => entry.value === value)?.count ?? 0;
-	const total = kinds.reduce((sum, value) => sum + countOf(value), 0);
+	const total = kinds.reduce((sum, entry) => sum + entry.count, 0);
 	const kindChips: React.ReactNode[] = [
 		<Chip
 			key="all"
@@ -74,21 +70,20 @@ export const FindingsToolbar = ({
 			all
 		</Chip>,
 	];
-	for (const value of kinds) {
-		const count = countOf(value);
+	for (const entry of kinds) {
 		kindChips.push(
 			<Chip
-				key={value}
+				key={entry.id}
 				as="button"
-				$active={kind === value}
-				$status={statusOf(value)}
-				onClick={() => onKind(value)}
+				$active={kind === entry.id}
+				$status={statusOf(entry.id)}
+				onClick={() => onKind(entry.id)}
 				data-testid="kind-chip"
-				data-kind={value}
-				data-count={count}
-				aria-pressed={kind === value}
+				data-kind={entry.id}
+				data-count={entry.count}
+				aria-pressed={kind === entry.id}
 			>
-				{value} ({count})
+				{entry.label} ({entry.count})
 			</Chip>,
 		);
 	}
@@ -98,7 +93,7 @@ export const FindingsToolbar = ({
 			key={signal.key}
 			id={`floor-${signal.key}`}
 			data-testid={`floor-${signal.key}`}
-			label={<SubtleText>{signal.short ?? signal.label}</SubtleText>}
+			label={<SubtleText>{signal.label}</SubtleText>}
 			status={statusOf(signal.key)}
 			value={floors[signal.key] ?? 0}
 			min={0}

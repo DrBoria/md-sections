@@ -8,7 +8,7 @@ import styled from "styled-components";
 export const Frame = styled.div`
 	display: flex;
 	flex-direction: column;
-	min-height: 100%;
+	min-height: 100vh;
 	/* The page margin: the zone's between-elements rhythm plus one element step,
 	   which is the 20px the report has always kept — one gap mechanism, carried by
 	   the children (the header and the tab strip own their own margin-bottom),

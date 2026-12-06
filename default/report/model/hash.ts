@@ -7,24 +7,13 @@
 import { useEffect, useState } from "react";
 
 /**
- * The report's tabs, in the order the router accepts them.
+ * The report's routes, in the order the router accepts them.
  *
- * `partials`, `groups` and `filtered` are screens a report may leave out (a rule
- * that collects no parts, no clusters or filters nothing has nothing to draw
- * there); the router still has to know the key, or a link to that screen would
- * fall back to the summary. `findings` stays for the reports that name their
- * finding table plainly; `duplicates` is the same table under the name uu uses.
+ * Three screens are tabs (`summary`, `folders`, `findings`); `pair` is the deep
+ * link a reader sends to a colleague. Anything else falls back to the summary,
+ * so an old bookmark to a retired tab still opens a page.
  */
-export const TABS = [
-	"summary",
-	"duplicates",
-	"groups",
-	"partials",
-	"filtered",
-	"folders",
-	"findings",
-	"pair",
-] as const;
+export const TABS = ["summary", "folders", "findings", "pair"] as const;
 
 /** One parsed route: the tab and its query parameters. */
 export interface ReportRoute {

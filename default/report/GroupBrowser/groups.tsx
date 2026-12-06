@@ -34,7 +34,7 @@ export const GroupList = ({ groups, activeId, statusOf, limit = 300 }: GroupList
 						<strong style={{ overflowWrap: "anywhere" }}>{group.name}</strong>
 						<Chip $nowrap>{group.count}</Chip>
 						<Chip $nowrap $status={statusOf("accent")}>
-							{fixed(group.maxConfidence ?? Number.NaN)}
+							{fixed(group.minScore ?? Number.NaN)}
 						</Chip>
 					</GroupTitle>
 					<SubtleText>{group.canonical?.path ? location(group.canonical) : `${group.kind} group`}</SubtleText>

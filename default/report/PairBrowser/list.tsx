@@ -5,9 +5,11 @@ import { Panel } from "@md-code/sections/default/report/Panel/index";
 import { Chip } from "@md-code/components/chip";
 import { fixed } from "@md-code/utils/format";
 import { ellipsisPath } from "@md-code/utils/text";
+import { entityId } from "@md-code/sections/default/report/model/entity";
+import { kindsOf } from "@md-code/sections/default/report/model/kinds";
 import React from "react";
 
-import { Item, ItemConf, ItemHead, ItemMeta, ItemName, List } from "./styles";
+import { Item, ItemConf, ItemHead, ItemMeta, ItemName, List, ListPane, ListScroll } from "./styles";
 import type { ReportFinding } from "@md-code/sections/default/report/model/types";
 
 // ── THE LIST OF FINDINGS ────────────────────────────────────────────────────
@@ -18,10 +20,18 @@ import type { ReportFinding } from "@md-code/sections/default/report/model/types
 // open finding has to be on the page the list is showing.
 //
 // The words are the report's own: the label of a finding is a datum, the
-// confidence a number, the paths the payload's.
+// score a number, the paths the payload's.
 
 /** How many findings one page of the list holds. */
 export const LIST_PAGE = 100;
+
+/**
+ * The word the chip beside an item shows: the label's first WHOLE word, never a
+ * clipped fragment. `Group of duplicates` reads `Group`, `Partials` reads
+ * `Partials`; the rule is the label's own, so a report that names its kinds
+ * differently keeps a readable badge without teaching the frame a kind name.
+ */
+export const badgeOf = (label: string): string => label.trim().split(/\s+/)[0] ?? label;
 
 export interface PairListProps {
 	/** The page of findings to draw. */
@@ -63,19 +73,27 @@ export const PairList = ({
 	const items: React.ReactNode[] = [];
 	for (const finding of findings) {
 		const right = finding.right?.name ?? (finding.members ? `↔ ${finding.members.length} members` : "—");
+		const badges = kindsOf(finding);
 
 		items.push(
-			<Item key={finding.id} href={hrefOf(finding.id)} $active={finding.id === selected}>
+			<Item
+				key={finding.id}
+				href={hrefOf(finding.id)}
+				data-a={entityId(finding.left)}
+				data-b={entityId(finding.right)}
+				$active={finding.id === selected}
+				aria-current={finding.id === selected ? "true" : undefined}
+			>
 				<ItemHead>
-					{finding.label ? (
-						<Chip $status={statusOf(finding.kind ?? "")} $nowrap>
-							{finding.label.slice(0, 4)}
+					{badges.map((badge) => (
+						<Chip key={`${badge.id}:${badge.label}`} $status={statusOf(badge.id)} $nowrap>
+							{badge.label}
 						</Chip>
-					) : null}
+					))}
 					<ItemName>
 						{finding.left?.name ?? "—"} → {right}
 					</ItemName>
-					<ItemConf>{fixed(finding.confidence ?? Number.NaN)}</ItemConf>
+					<ItemConf>{fixed(finding.score ?? Number.NaN)}</ItemConf>
 				</ItemHead>
 				{finding.left?.path ? <ItemMeta>{ellipsisPath(finding.left.path, 2)}</ItemMeta> : null}
 			</Item>,
@@ -83,17 +101,21 @@ export const PairList = ({
 	}
 
 	return (
-		<Panel heading={`Findings (${total})`}>
-			<Input
-				value={query}
-				onChange={(event: React.ChangeEvent<HTMLInputElement>) => onQuery(event.target.value)}
-				placeholder="Filter by name or id…"
-				aria-label="Filter by name or id…"
-			/>
-			<List>{items.length === 0 ? <Empty>Nothing matches.</Empty> : items}</List>
-			{pageCount > 1 ? (
-				<Pagination totalPages={pageCount} currentPage={page + 1} onPageChange={(next) => onPage(next - 1)} />
-			) : null}
-		</Panel>
+		<ListPane>
+			<ListScroll>
+				<Panel heading={`Findings (${total})`}>
+					<Input
+						value={query}
+						onChange={(event: React.ChangeEvent<HTMLInputElement>) => onQuery(event.target.value)}
+						placeholder="Filter by name or id…"
+						aria-label="Filter by name or id…"
+					/>
+					<List>{items.length === 0 ? <Empty>Nothing matches.</Empty> : items}</List>
+					{pageCount > 1 ? (
+						<Pagination totalPages={pageCount} currentPage={page + 1} onPageChange={(next) => onPage(next - 1)} />
+					) : null}
+				</Panel>
+			</ListScroll>
+		</ListPane>
 	);
 };

@@ -25,7 +25,7 @@ import type { ReportScreenProps } from "@md-code/sections/default/report/model/s
 // section's now. What stays here is the REPORT's vocabulary:
 //
 //   * the counts — which kinds the tree badges, and which status key paints each;
-//   * one finding row (its names, its confidence, its `path:line`);
+//   * one finding row (its names, its score, its `path:line`);
 //   * the detail body — this report's diff preview / decision strip;
 //   * the router — `buildHref` and the pair deep link.
 //
@@ -64,7 +64,7 @@ export type FolderBrowserProps = ReportScreenProps;
 
 /**
  * The report organised by folder: the shared tree section plus this report's own
- * rows — names, confidence, `path:line`, the pair diff and the decision strip.
+ * rows — names, score, `path:line`, the pair diff and the decision strip.
  *
  * The section owns the two panes and the filter; the report only says which
  * kinds to badge, which status key paints a finding's stripe and what the detail
@@ -80,7 +80,6 @@ export const FolderBrowser = ({
 	cliNote,
 	defaultMode,
 	signatureNote,
-	percentOf,
 }: FolderBrowserProps) => {
 	const theme = useTheme();
 	const inkOf = (key: string | undefined): string | undefined =>
@@ -95,7 +94,7 @@ export const FolderBrowser = ({
 		return (
 			<>
 				<strong>{finding.left?.name ?? "—"}</strong> {finding.right?.name ? `→ ${finding.right.name}` : ""}{" "}
-				<RowConf>{fixed(finding.confidence ?? Number.NaN)}</RowConf>
+				<RowConf>{fixed(finding.score ?? Number.NaN)}</RowConf>
 				<RowLoc>{location(finding.left)}</RowLoc>
 			</>
 		);
@@ -113,7 +112,7 @@ export const FolderBrowser = ({
 					{finding.right?.name ? <SubtleText> vs {finding.right.name}</SubtleText> : null}{" "}
 					{finding.label ? <Chip $status={statusOf(finding.kind ?? "")}>{finding.label}</Chip> : null}{" "}
 					<Chip $nowrap $status={statusOf("accent")}>
-						{fixed(finding.confidence ?? Number.NaN)}
+						{fixed(finding.score ?? Number.NaN)}
 					</Chip>{" "}
 					<OpenLink href={buildHref("pair", { id: finding.id })}>open pair →</OpenLink>
 				</HeadLine>
@@ -128,7 +127,6 @@ export const FolderBrowser = ({
 						cliNote={cliNote}
 						defaultMode={defaultMode}
 						signatureNote={signatureNote}
-						percentOf={percentOf}
 					/>
 				) : score ? (
 					<ThemeProvider theme={reportPanelTheme}>
@@ -177,7 +175,7 @@ export const FolderBrowser = ({
 					"data-b": entityId(finding.right),
 					"data-kind": finding.kind ?? "",
 					"data-tier": finding.tier ?? "",
-					"data-confidence": fixed(finding.confidence ?? Number.NaN),
+					"data-score": fixed(finding.score ?? Number.NaN),
 					"data-finding-id": finding.id,
 				};
 			}}
@@ -189,7 +187,7 @@ export const FolderBrowser = ({
 					"data-finding-id": finding.id,
 					"data-kind": finding.kind ?? "",
 					"data-tier": finding.tier ?? "",
-					"data-confidence": fixed(finding.confidence ?? Number.NaN),
+					"data-score": fixed(finding.score ?? Number.NaN),
 				};
 			}}
 		/>

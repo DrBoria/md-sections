@@ -22,7 +22,7 @@ export const Layout = styled.div`
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) minmax(0, 2.6fr);
 	gap: ${(p) => p.theme.offsets.section};
-	align-items: start;
+	align-items: stretch;
 `;
 
 /** The rounded frame that holds the mode bar, the head, the board and the legend. */
@@ -66,7 +66,7 @@ export const Mode = styled.button<{ $on?: boolean; $status?: string }>`
 export const Dot = styled.span<{ $status?: string }>`
 	width: calc(${(p) => p.theme.offsets.elementContent} / 2);
 	height: calc(${(p) => p.theme.offsets.elementContent} / 2);
-	border-radius: 50%;
+	border-radius: 999px;
 	background: ${(p) => (p.$status ? (p.theme.colors.status?.[p.$status]?.background ?? edge(p)) : edge(p))};
 `;
 
@@ -155,7 +155,7 @@ export const ConnectionsList = styled.ul`
 	width: 1px;
 	height: 1px;
 	overflow: hidden;
-	clip-path: inset(50%);
+	clip-path: inset(0.5px);
 	margin: 0;
 	padding: 0;
 	list-style: none;
@@ -173,6 +173,19 @@ export const List = styled.div`
 	display: flex;
 	flex-direction: column;
 	gap: calc(${(p) => p.theme.offsets.elementContent} / 2);
+`;
+
+/** The findings column: exactly as tall as the open pair column beside it. */
+export const ListPane = styled.div`
+	position: relative;
+	min-height: 0;
+`;
+
+/** The findings list's own scroll box: the list scrolls, never the page. */
+export const ListScroll = styled.div`
+	position: absolute;
+	inset: 0;
+	overflow-y: auto;
 `;
 
 /** One finding in the list; the open one is ringed in the zone's dim ink. */

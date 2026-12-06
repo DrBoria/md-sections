@@ -1,18 +1,22 @@
-import { percent } from "@md-code/utils/format";
+import { fixed } from "@md-code/utils/format";
 import React from "react";
 
 import { Dot, LegendLine, LegendRow, NoteRight } from "@md-code/sections/default/report/PairBrowser/styles";
 import type { ReportPairNames } from "@md-code/sections/default/report/model/lanes/types";
+import { LANE_WORDS } from "@md-code/sections/default/report/model/lanes/words";
 import type { ReportPair } from "@md-code/sections/default/report/model/types";
 
 // ── WHAT THE BOARD'S TONES MEAN ─────────────────────────────────────────────
 //
-// Four fixed lines — a correspondence, a one-sided member, an outline inside a
-// lane, silence — plus the two facts only this pair carries: the names the two
-// sides declare in common, and the score the open mode gave them.
+// Five fixed lines — a correspondence, a one-sided item, the state a ribbon
+// states, an outline inside a lane, silence — plus the facts only this pair
+// carries: the names the two sides declare in common, and the score and weight
+// the open mode was given.
 //
-// The words are the board's own semantics, so they live beside the board; the
-// numbers arrive from the payload and are never recomputed here.
+// The words describe the DRAWING, never a verdict: a ribbon names what was
+// compared and how it ended, never a share of the block's items and never a
+// match with a sign. The numbers arrive from the payload and are never
+// recomputed here.
 
 /** A line a report adds to the legend, with the tooltip that explains it. */
 export interface PairNote {
@@ -23,7 +27,7 @@ export interface PairNote {
 /** The line a signature pair adds when its analysis names the sites on both sides. */
 const evidenceOf = (names: ReportPairNames, words: readonly string[]): React.ReactNode => (
 	<LegendLine $ink title="names both sides declare">
-		names {percent(names.score ?? Number.NaN, { sign: true })}
+		names {fixed(names.score ?? Number.NaN)}
 		{words.length > 0 ? ` (${words.join(" + ")})` : ""} · {names.common?.length ?? 0} declared by both
 	</LegendLine>
 );
@@ -40,6 +44,8 @@ export interface PairLegendProps {
 	label?: React.ReactNode;
 	/** The score the decision gave this mode, 0..1. */
 	score?: number;
+	/** How many observations were compared for this mode; absent when the report is older. */
+	n?: number;
 	/** The weight the score was given, 0..1. */
 	weight?: number;
 	/**
@@ -48,13 +54,6 @@ export interface PairLegendProps {
 	 * one the shared analysis shape describes.
 	 */
 	note?: PairNote | null;
-	/**
-	 * How this report writes a 0..1 score as a percent — the number alone, the
-	 * sign is added here. Absent, a score rounds to one decimal only at the very
-	 * top: a 99.96 % pair reads 99.9 %, never 100 %, so "100 %" stays free for a
-	 * pair that is equal by construction.
-	 */
-	percentOf?: (value: number) => string;
 }
 
 /**
@@ -66,9 +65,9 @@ export const PairLegend = ({
 	mode,
 	label,
 	score,
+	n,
 	weight,
 	note,
-	percentOf,
 }: PairLegendProps) => {
 	const names = mode === "signature" ? (pair?.analysis?.signature?.names ?? null) : null;
 	const finiteScore = score !== undefined && Number.isFinite(score) ? score : undefined;
@@ -92,21 +91,22 @@ export const PairLegend = ({
 			data-product={product}
 		>
 			<LegendLine>
-				<Dot $status="same" /> red = correspondence · no % = 100% duplicate · with % = a partial duplicate at that
-				percent
+				<Dot $status="same" /> red = a correspondence between the two sides
 			</LegendLine>
 			<LegendLine>
-				<Dot $status="differs" /> green = a member on one side only (100% unique) — same arc into an empty line
+				<Dot $status="differs" /> green = an item present on one side only
 			</LegendLine>
-			<LegendLine>outline = difference within a lane (same hue, outlined)</LegendLine>
+			<LegendLine>
+				a ribbon names what was compared and how it ended:{" "}
+				{LANE_WORDS.same}, {LANE_WORDS.differs}, {LANE_WORDS.oneSided}
+			</LegendLine>
+			<LegendLine>outline = a difference inside a lane</LegendLine>
 			<LegendLine>no ribbon = nothing compared here</LegendLine>
 			{evidence}
 			{score === undefined || weight === undefined ? null : (
-				<NoteRight>
-					{label}{" "}
-					{/* The default: a score rounds to one decimal only at the very top. */}
-					{percentOf ? percentOf(score) : percent(score, { cap: 99.9, decimalsFrom: 99 })}% ×{" "}
-					{weight.toFixed(2)} = {(score * weight).toFixed(2)}
+				<NoteRight data-testid="pair-legend-score" data-n={n}>
+					{label} {fixed(score)}
+					{n === undefined ? "" : ` (${n} compared)`} · weight {weight} = {fixed(score * weight)}
 				</NoteRight>
 			)}
 		</LegendRow>

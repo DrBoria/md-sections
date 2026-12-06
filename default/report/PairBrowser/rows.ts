@@ -1,4 +1,4 @@
-import type { ReportFinding } from "@md-code/sections/default/report/model/types";
+import type { ReportFinding, ReportMember } from "@md-code/sections/default/report/model/types";
 
 // ── WHICH FINDINGS THIS SCREEN CAN OPEN ─────────────────────────────────────
 //
@@ -23,4 +23,20 @@ export const matches = (finding: ReportFinding, query: string): boolean => {
 		(finding.left?.name ?? "").includes(query) ||
 		(finding.right?.name ?? "").includes(query)
 	);
+};
+
+/**
+ * The finding the panel draws: the group anchor itself, or the chosen member
+ * placed on its right side. The member's own sentence comes with it, because the
+ * CLI block states the finding the panel actually shows.
+ */
+export const shownOf = (
+	finding: ReportFinding | null,
+	member: (ReportMember & { id: string }) | null,
+	findings: readonly ReportFinding[],
+): ReportFinding | null => {
+	if (member === null || finding === null || member.id === finding.id) return finding;
+	const own = findings.find((entry) => entry.id === member.id);
+
+	return { ...finding, right: member, message: own?.message ?? finding.message };
 };

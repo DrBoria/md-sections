@@ -42,8 +42,9 @@ export type PairPaneProps = Pick<
 	| "cliNote"
 	| "defaultMode"
 	| "signatureNote"
-	| "percentOf"
 > & {
+	/** The sentence the run printed for the finding: what the CLI block shows. */
+	message?: string;
 	/** The scored decision of the pair's finding: the legend's score line reads it. */
 	decision?: ReportDecision | null;
 	/** The corridor widths offered, narrowest first (default 3, 4, 5). */
@@ -64,6 +65,7 @@ const middleLabel = (mode: string): string =>
  */
 export const PairPane = ({
 	pair,
+	message,
 	decision,
 	modes,
 	gutters = [3, 4, 5],
@@ -74,7 +76,6 @@ export const PairPane = ({
 	tokenize,
 	defaultMode,
 	signatureNote,
-	percentOf,
 	cliNote,
 }: PairPaneProps) => {
 	const firstMode = modes[0]?.key ?? "";
@@ -145,9 +146,9 @@ export const PairPane = ({
 					mode={mode}
 					label={signal?.label ?? modes.find((entry) => entry.key === mode)?.label}
 					score={signal?.score}
+					n={signal?.n}
 					weight={signal?.weight}
 					note={signatureNote?.(pair)}
-					percentOf={percentOf}
 				/>
 				<Head $template={template}>{cells}</Head>
 				<BoardSlot>
@@ -170,7 +171,7 @@ export const PairPane = ({
 					)}
 				</BoardSlot>
 			</Frame>
-			<PairDetail pair={pair} note={cliNote} />
+			<PairDetail pair={pair} message={message} note={cliNote} />
 		</>
 	);
 };

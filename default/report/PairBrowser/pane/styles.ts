@@ -1,4 +1,3 @@
-import { MonoText } from "@md-code/components/mono-text";
 import styled from "styled-components";
 import type { DefaultTheme } from "styled-components";
 
@@ -12,13 +11,6 @@ const edge = (p: Themed): string => p.theme.colors.status?.edge?.background ?? p
 const dim = (p: Themed): string => p.theme.colors.status?.dim?.content ?? p.theme.colors.sectionContent;
 const faint = (p: Themed): string => p.theme.colors.status?.faint?.content ?? p.theme.colors.sectionContent;
 const inner = (p: Themed): string => p.theme.colors.overlay ?? p.theme.colors.section;
-
-/** What the run says about this pair: one sentence, under the title. */
-export const Message = styled.p`
-	margin: 0 0 ${(p) => p.theme.offsets.elementContent};
-	font-size: calc(${(p) => p.theme.font.sizes.regular} + ${(p) => p.theme.border.size} / 2);
-	color: ${dim};
-`;
 
 /** The two places side by side: where the local item is, where the canonical is. */
 export const Locs = styled.div`
@@ -34,7 +26,7 @@ export const Loc = styled.code`
 	color: inherit;
 `;
 
-/** The cluster's member switches: the right column, one link per absorbed item. */
+/** The cluster's member switches: one link per absorbed item. */
 export const Switcher = styled.div`
 	display: flex;
 	flex-wrap: wrap;
@@ -47,7 +39,6 @@ export const Switcher = styled.div`
 export const SwitcherLabel = styled.span`
 	font-size: calc(${(p) => p.theme.font.sizes.small} - ${(p) => p.theme.border.size});
 	letter-spacing: calc(${(p) => p.theme.font.spacing} * 3);
-	text-transform: uppercase;
 	color: ${faint};
 `;
 
@@ -93,20 +84,6 @@ export const Body = styled.pre`
 	font-size: calc(${(p) => p.theme.font.sizes.small} - ${(p) => p.theme.border.size} / 2);
 	white-space: pre-wrap;
 	color: ${(p) => p.theme.colors.sectionContent};
-`;
-
-/** One absorbed member in the members list. */
-export const MemberRow = styled.div`
-	padding: calc(${(p) => p.theme.offsets.elementContent} / 2) 0;
-	border-bottom: ${(p) => p.theme.border.size} dashed ${edge};
-	font-size: calc(${(p) => p.theme.font.sizes.regular} + ${(p) => p.theme.border.size} / 2);
-`;
-
-/** A member's place in the code, inside the members list: the mono face at the
- * row's own size, in the zone's dim ink. */
-export const MemberPlace = styled(MonoText)`
-	font-size: inherit;
-	color: ${dim};
 `;
 
 /** The neighbour links: one either side of the open finding, then the group. */

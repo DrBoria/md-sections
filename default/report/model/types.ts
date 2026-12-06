@@ -58,6 +58,8 @@ export interface ReportPlace {
  */
 export interface ReportDecisionSignal extends ReportSignal {
 	score: number;
+	/** How many valid observations the engine compared for this category; absent on older reports. */
+	n?: number;
 	weight: number;
 	contribution: number;
 	/** Whether a gate let this score through. */
@@ -67,12 +69,71 @@ export interface ReportDecisionSignal extends ReportSignal {
 
 /** The scored decision the report already computed for a finding. */
 export interface ReportDecision {
+	/** The engine's `C` term; the panel prints it only as the term `C`. */
 	confidence?: number;
+	/** The final score (`S × C`) — the one number every screen shows. */
+	score?: number;
 	weights?: Record<string, number>;
 	thresholds?: Record<string, number>;
 	signals?: readonly ReportDecisionSignal[];
 	/** The sentences that explain the score; `tone` is the reason's own key. */
 	why?: readonly { text?: string; tone?: string }[];
+}
+
+/** One rule of a scoring category, with the label the report gives it. */
+export interface ReportConfigRule {
+	id: string;
+	label: string;
+	scoreWeight: number;
+	evidenceWeight: number;
+}
+
+/** One scoring category as the run configured it. */
+export interface ReportConfigCategory {
+	id: string;
+	label: string;
+	weight: number;
+	rules: readonly ReportConfigRule[];
+}
+
+/** How evidence turns into a confidence, as the engine runs it. */
+export interface ReportConfidenceConfig {
+	alpha: number;
+	beta: number;
+	m: number;
+	penaltyExponent: number;
+	decay: number;
+}
+
+/** The scoring model a run used: categories, evidence arithmetic and the cut. */
+export interface ReportVerdictConfig {
+	categories: readonly ReportConfigCategory[];
+	confidence: ReportConfidenceConfig;
+	threshold: number;
+}
+
+/**
+ * The engine's own decision for one pair: the numbers the verdict was made
+ * from, exactly as `decide()` returned them. A report never re-derives them.
+ */
+export interface ReportEngineDecision {
+	similarity?: number;
+	categories?: readonly { id: string; weight: number; score: number }[];
+	mass?: number;
+	n?: number;
+	k?: number;
+	validity?: number;
+	volume?: number;
+	confidence?: number;
+	score?: number;
+	threshold?: number;
+}
+
+/** One finding kind as the page reads it: the ESLint code, its label and its count. */
+export interface ReportPageKind {
+	id: string;
+	label: string;
+	count: number;
 }
 
 /** One signal the run declares: key, caption, short name, what it measures, its ink. */
@@ -91,14 +152,21 @@ export interface ReportFinding {
 	params?: string;
 	kind?: string;
 	label?: string;
+	/**
+	 * The kinds a group finding spans, each with its WHOLE label. A row shows one
+	 * badge per entry; a pair finding leaves this absent and keeps `kind`/`label`.
+	 */
+	kinds?: readonly { id: string; label: string }[];
 	color?: string;
 	severity?: string;
 	severityLabel?: string;
 	severityColor?: string;
 	left?: ReportPlace | null;
 	right?: ReportPlace | null;
-	confidence?: number;
-	clusterConfidence?: number;
+	/** The final score the engine decided on (`S × C`), never its C term. */
+	score?: number;
+	/** A group row's score: the weakest link among its members. */
+	clusterScore?: number;
 	tier?: string;
 	message?: string;
 	fix?: { text?: string } | null;
@@ -118,18 +186,26 @@ export interface ReportFinding {
 	pairId?: string;
 	/** The similarity group a group row stands for, as the run named it. */
 	groupId?: string;
+	/** The engine's own decision for this pair, keyed by the same id in `decisions`. */
+	engine?: ReportEngineDecision | null;
+	/** A member of a group: addressable as a pair, hidden from the findings table. */
+	folded?: boolean;
 }
 
 /** One switchable member of a cluster finding, as the pair screen lists it. */
 export interface ReportClusterMember extends ReportPlace {
 	id: string;
-	confidence?: number;
+	score?: number;
 }
 
 /** One member of a cluster: a local item the cluster absorbed. */
 export interface ReportMember extends ReportPlace {
+	/** The pair finding this member can be opened as, when the run made one. */
+	id?: string;
+	/** The kind of the pair this member stands for (`duplicate` / `duplicatedPart`). */
+	kind?: string;
 	findingId?: string;
-	confidence?: number;
+	score?: number;
 }
 
 /** One similarity group: a canonical item and everything that matched it. */
@@ -141,26 +217,15 @@ export interface ReportGroup {
 	kind?: string;
 	count: number;
 	duplicates?: number;
-	maxConfidence?: number;
-	minConfidence?: number;
+	/** The strongest member's final score. */
+	maxScore?: number;
+	/** The weakest member's final score — the number a group list prints. */
+	minScore?: number;
 	canonical?: ReportPlace | null;
 	/** The sign that decided the group's strongest link (its signal's short name). */
 	sign?: string | null;
 	findingIds: readonly string[];
 	members: readonly ReportMember[];
-}
-
-/**
- * One copied part: a local fragment (`a`) that is a slice of a canonical
- * component (`b`), with the sign and the confidence the matcher gave it.
- */
-export interface ReportPart {
-	id: string;
-	a?: ReportPlace | null;
-	b?: ReportPlace | null;
-	confidence?: number | null;
-	tier?: string | null;
-	sign?: string | null;
 }
 
 /** One node of the by-folder tree. */
@@ -173,20 +238,12 @@ export interface ReportFolder {
 	children?: readonly ReportFolder[];
 }
 
-/** The run's counters. Products read the ones their domain has. */
+/** The run's counters. Every report states the same four. */
 export interface ReportStats {
 	findings: number;
-	errors?: number;
-	warnings?: number;
-	parts?: number;
-	missing?: number;
-	clusters?: number;
-	trash?: number;
-	dropped?: number;
 	pairs: number;
 	groups: number;
 	folders: number;
-	[key: string]: number | undefined;
 }
 
 /** Where the run came from and how it was configured. */
@@ -201,22 +258,23 @@ export interface ReportMeta {
 	appCount?: number;
 	canonCount?: number;
 	entityCount?: number;
+	/** The tabs the page offers, as the report declared them (deep links stay out). */
+	tabs?: readonly { key: string; label: string }[];
 }
 
 /** The whole report document. */
 export interface ReportData {
 	meta: ReportMeta;
 	stats: ReportStats;
-	byKind: readonly { value: string; count: number }[];
+	/** The three finding kinds, in reading order, each with its count. */
+	kinds: readonly ReportPageKind[];
 	signals?: readonly ReportSignal[];
 	findings: readonly ReportFinding[];
 	pairs: readonly ReportPair[];
 	groups: readonly ReportGroup[];
-	/** Copied parts, when the run finds them — a report without them omits the key. */
-	parts?: readonly ReportPart[];
 	folders: ReportFolder;
-	decisions?: { weights?: Record<string, number>; thresholds?: Record<string, number> };
+	/** The engine's decision for every pair page, keyed by the finding's id. */
+	decisions?: Readonly<Record<string, ReportEngineDecision>>;
+	/** The scoring model the run used. */
+	config?: ReportVerdictConfig;
 }
-
-/** One count per kind, as the payload reports them. */
-export type KindCount = ReportData["byKind"][number];

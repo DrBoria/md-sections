@@ -9,8 +9,8 @@ import { ContentCell } from "@md-code/components/table";
 import { Highlighted } from "@md-code/components/typography";
 import { buildHref } from "@md-code/sections/default/report/model/hash";
 import { scorePillsOf } from "@md-code/sections/default/report/model/score";
-import { confidenceOf } from "@md-code/sections/default/report/model/table";
 import { entityId } from "@md-code/sections/default/report/model/entity";
+import { kindsOf } from "@md-code/sections/default/report/model/kinds";
 import type { ReportFinding } from "@md-code/sections/default/report/model/types";
 import { fixed, location } from "@md-code/utils/format";
 import React from "react";
@@ -18,20 +18,19 @@ import React from "react";
 import { RowGroup } from "./styles";
 
 // One row of the findings table: what the run concluded about a finding, the two
-// names, the confidence, the per-group scores and the way in. The row owns no
+// names, the score, the per-group scores and the way in. The row owns no
 // vocabulary — the status key every tone comes from is the report's.
 
-/** A cluster names no left/right place of its own: its first member stands in. */
+/** A group row names no left place of its own: its first member stands in. */
 const representativeOf = (finding: ReportFinding) =>
 	finding.left ?? (Array.isArray(finding.members) && finding.members.length > 0 ? finding.members[0] : null);
 
-/** Why a row can be opened: a pair, a cluster pair, members, or two named sides. */
+/** Why a row can be opened: a pair, members, or two named sides. */
 const viewable = (finding: ReportFinding): boolean =>
 	Boolean(finding.hasPair || finding.pairId || finding.members?.length || finding.left || finding.right);
 
 /** The link caption a row offers, by what it can open. */
-const diffLabel = (finding: ReportFinding): string =>
-	finding.pairId ? "open cluster pair →" : finding.hasPair ? "open diff →" : "open details →";
+const diffLabel = (finding: ReportFinding): string => (finding.hasPair || finding.pairId ? "open diff →" : "open details →");
 
 /** The comparison group that contributed most to the verdict, among the applied ones. */
 const topSignalOf = (finding: ReportFinding): string | undefined => {
@@ -48,20 +47,19 @@ export interface FindingsRowProps {
 	finding: ReportFinding;
 	/** A finding kind or signal key → a key of the nearest zone's status map. */
 	statusOf: (key: string) => string | undefined;
-	/** True when the run also emits cluster rows (a representative, weakest link). */
-	clusters?: boolean;
 }
 
 /**
- * One finding, drawn in the table's six columns: the kind chips, the two names
- * with their paths, the confidence, the signal pills and the way into the pair.
+ * One finding, drawn in the table's six columns: the kind chip, the two names
+ * with their paths, the score, the signal pills and the way into the pair.
  * The cells are the table's grid items; the box around them exists so the row
  * can be named and read as one node.
  */
-export const FindingsRow = ({ finding, statusOf, clusters = false }: FindingsRowProps) => {
+export const FindingsRow = ({ finding, statusOf }: FindingsRowProps) => {
 	const left = representativeOf(finding);
-	const confidence = fixed(clusters ? confidenceOf(finding) : (finding.confidence ?? Number.NaN));
+	const score = fixed(finding.score ?? Number.NaN);
 	const members = finding.members ?? [];
+	const badges = kindsOf(finding);
 
 	return (
 		<RowGroup
@@ -71,30 +69,20 @@ export const FindingsRow = ({ finding, statusOf, clusters = false }: FindingsRow
 			data-b={entityId(finding.right)}
 			data-kind={finding.kind ?? ""}
 			data-tier={finding.tier ?? ""}
-			data-confidence={confidence}
+			data-score={score}
 			data-top-signal={topSignalOf(finding)}
 			data-group-id={finding.groupId}
 			data-members={members.length > 0 ? members.length : undefined}
 			data-pairs={finding.pairs}
-			data-canonical={finding.kind === "group" && finding.left ? entityId(finding.left) : undefined}
+			data-canonical={finding.kind === "groupOfDuplicates" && finding.left ? entityId(finding.left) : undefined}
 		>
 			<ContentCell data-testid="cell-kind">
 				<Row>
-					{finding.label ? (
-						<Chip $status={statusOf(finding.kind ?? "")} $nowrap>
-							{finding.label}
+					{badges.map((badge) => (
+						<Chip key={`${badge.id}:${badge.label}`} $status={statusOf(badge.id)} $nowrap>
+							{badge.label}
 						</Chip>
-					) : null}
-					{finding.severityLabel ? (
-						<Chip
-							$status={statusOf(finding.severity ?? "")}
-							$nowrap
-							data-testid="severity-badge"
-							data-tier={finding.tier ?? ""}
-						>
-							{finding.severityLabel}
-						</Chip>
-					) : null}
+					))}
 				</Row>
 			</ContentCell>
 			<ContentCell data-testid="cell-a">
@@ -113,8 +101,8 @@ export const FindingsRow = ({ finding, statusOf, clusters = false }: FindingsRow
 					</MonoText>
 				</Column>
 			</ContentCell>
-			<ContentCell data-testid="cell-confidence">
-				<Highlighted>{confidence}</Highlighted>
+			<ContentCell data-testid="cell-score">
+				<Highlighted>{score}</Highlighted>
 			</ContentCell>
 			<ContentCell data-testid="cell-signals">
 				<ScorePills items={scorePillsOf(finding, statusOf)} />

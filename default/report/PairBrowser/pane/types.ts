@@ -44,6 +44,17 @@ export interface PairPanelProps {
 	defaultMode?: (pair: ReportPair | undefined, decision: ReportDecision | null | undefined) => string;
 	/** The report's own signature-evidence line for the legend. */
 	signatureNote?: (pair: ReportPair | undefined) => PairNote | null;
-	/** How the report writes a 0..1 score as a percent. */
-	percentOf?: (value: number) => string;
+	/** The report's noun for the local side of a comparison ("Local util"). */
+	localLabel?: string;
+	/** The report's noun for the canonical side of a comparison ("Canonical util"). */
+	canonicalLabel?: string;
+	/**
+	 * What the switches replace, in the report's own words ("other:"). Absent
+	 * renders no label at all — the frame never invents this wording.
+	 */
+	membersLabel?: string;
+	/** The member the right side currently shows, when the group row owns the anchor. */
+	selectedMember?: string;
+	/** A member switch was chosen: the screen keeps the anchor and swaps the right side. */
+	onMemberSelect?: (id: string) => void;
 }

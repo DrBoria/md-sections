@@ -5,7 +5,6 @@ import { Row } from "@md-code/components/row";
 import { Separator } from "@md-code/components/separator";
 import { Stack } from "@md-code/components/stack";
 import { StatGrid } from "@md-code/components/stat-grid";
-import { StatusText } from "@md-code/components/status-text";
 import { SubtleText } from "@md-code/components/subtle-text";
 import { TextLink } from "@md-code/components/text-link";
 import { PlainText } from "@md-code/components/typography";
@@ -17,40 +16,32 @@ import { buildHref } from "@md-code/sections/default/report/model/hash";
 import type { ReportData } from "@md-code/sections/default/report/model/types";
 import { Panel } from "@md-code/sections/default/report/Panel/index";
 import { Prose } from "@md-code/sections/default/report/Prose/index";
+import { VerdictPanel } from "@md-code/sections/default/report/VerdictPanel/index";
 
-import { Grid, NoteBlock, SignalGrid, SignalRuleSlot } from "./styles";
+import { Grid, NoteBlock } from "./styles";
 
-// What the run found, in one screen: the counts, the shape of the problem (which
-// kinds of finding dominate) and the biggest similarity groups. A reader who
-// opens only this screen should already know whether to keep reading.
+// What the run found, in one screen: the findings counter, the three kinds of
+// finding, the sentence about what was compared and the biggest similarity
+// groups. A reader who opens only this screen should already know whether to
+// keep reading.
 //
-// The tiles are the finding kinds, in the order the REPORT reads them: the label
-// is plural (a tile counts several findings) but the tone is the shared status
-// key of that kind, so the page and the terminal report show one kind in one
-// colour.
-//
-// Everything here is an atom: the rows are `Row`s of a `Chip` and a number, the
-// rules between them are `Separator`s, and a name the page colours by meaning is
-// a `StatusText`. The only styled block is the column grid. A kind tile has no
-// row of its own to draw — a `Stack` fills the width between the chip and the
-// count (no `style` prop, no paint).
+// The tiles are the report's own three kinds, in the order the report reads
+// them; every label and count arrives in the payload, so this screen never
+// invents a kind. The verdict panel is the compact form of the same model the
+// pair screen prints in full.
 
 export interface SummaryBoardProps {
 	data: ReportData;
 	/** A finding kind or signal key → a key of the nearest zone's status map. */
 	statusOf: (key: string) => string | undefined;
-	/** The counters across the top, in this report's own order. */
+	/** The counter across the top: the number of findings. */
 	stats: React.ReactNode;
-	/** The kind tiles of the first panel, in reading order. */
-	tiles: readonly { key: string; label: string }[];
 	/** The paragraph under the tiles: what was compared, and against what. */
 	note?: React.ReactNode;
-	/** The paragraph under the verdict panel: how the threshold is read. */
-	thresholds?: React.ReactNode;
 	/** How many groups the middle panel lists (default 8). */
 	top?: number;
-	/** How this report counts the things inside a group ("util(s)"). */
-	memberWord?: string;
+	/** The noun for one group member, pluralized by the report ("util" / "utils"). */
+	memberWord?: (count: number) => string;
 }
 
 /** A rule between the rows of a panel — never after the last one. */
@@ -58,100 +49,51 @@ const withRules = (rows: React.ReactNode[]): React.ReactNode[] =>
 	rows.flatMap((row, index) => (index === rows.length - 1 ? [row] : [row, <Separator key={index} $dashed $status="edge" />]));
 
 /**
- * The report's opening screen: counters, the kind breakdown, the biggest
- * similarity groups and how the verdict is computed.
+ * The report's opening screen: the findings counter, the three kinds, the
+ * biggest groups and the verdict model in its summary form.
  *
- * The layout is the section's; the counters, the kind tiles and both explanatory
- * paragraphs are the report's, because they name its own vocabulary (which
- * counters exist, what "compared" means here, which thresholds apply).
+ * The layout is the section's; the counter, the kind labels, the compared
+ * sentence and the noun a group counts are the report's.
  */
 export const SummaryBoard = ({
 	data,
 	statusOf,
 	stats,
-	tiles,
 	note,
-	thresholds,
 	top = 8,
-	memberWord = "item(s)",
+	memberWord = (count: number): string => `${count} ${count === 1 ? "item" : "items"}`,
 }: SummaryBoardProps) => {
-	const { meta, groups, byKind } = data;
-	const countOf = (kind: string): number => byKind.find((entry) => entry.value === kind)?.count ?? 0;
-	const tierCountOf = (kind: string, tier: string): number =>
-		data.findings.filter((finding) => finding.kind === kind && finding.tier === tier).length;
-	const thresholdError = data.decisions?.thresholds?.error?.toFixed(2) ?? "";
-	const thresholdWarning = data.decisions?.thresholds?.warn?.toFixed(2) ?? "";
+	const { meta, groups, kinds } = data;
 	const listed = groups.slice(0, top);
 
-	const tileRows: React.ReactNode[] = [];
-	for (const tile of tiles) {
-		tileRows.push(
-			<Row
-				key={tile.key}
-				data-testid={`tile-${tile.key}`}
-				data-kind={tile.key}
-				data-count={countOf(tile.key)}
-				data-error={tierCountOf(tile.key, "error")}
-				data-warning={tierCountOf(tile.key, "warning")}
-				data-threshold-error={thresholdError}
-				data-threshold-warning={thresholdWarning}
-			>
-				<Chip $nowrap $status={statusOf(tile.key)}>
-					{tile.label}
-				</Chip>
-				<Stack $grow />
-				<strong>{countOf(tile.key)}</strong>
-			</Row>,
-		);
-	}
+	const tileRows: React.ReactNode[] = kinds.map((kind) => (
+		<Row key={kind.id} data-testid={`tile-${kind.id}`} data-kind={kind.id} data-count={kind.count}>
+			<Chip $nowrap $status={statusOf(kind.id)}>
+				{kind.label}
+			</Chip>
+			<Stack $grow />
+			<strong>{kind.count}</strong>
+		</Row>
+	));
 
-	const groupRows: React.ReactNode[] = [];
-	for (const group of listed) {
-		groupRows.push(
-			<Row key={group.id}>
-				<Stack $grow>
-					<Column>
-						<TextLink href={buildHref("findings")} $status="accent" $underline={false}>
-							{group.label ?? group.name}
-						</TextLink>
-						<SubtleText>
-							{group.canonical?.path ? ellipsisPath(group.canonical.path, 2) : `${group.kind} group`}
-						</SubtleText>
-					</Column>
-				</Stack>
-				<Chip $nowrap>
-					{group.count} {memberWord}
-				</Chip>
-				<Chip $nowrap $status={statusOf("accent")}>
-					{fixed(group.maxConfidence ?? Number.NaN)}
-				</Chip>
-			</Row>,
-		);
-	}
-
-	const signalCells: React.ReactNode[] = [];
-	const signals = data.signals ?? [];
-	for (const [index, signal] of signals.entries()) {
-		const weight = data.decisions?.weights?.[signal.key];
-
-		signalCells.push(
-			<StatusText key={`${signal.key}-name`} $status={statusOf(signal.key) ?? signal.key} data-signal={signal.key}>
-				{signal.label}
-			</StatusText>,
-			<SubtleText key={`${signal.key}-what`}>{signal.what}</SubtleText>,
-			<Chip key={`${signal.key}-weight`} $nowrap data-weight={weight != null && Number.isFinite(weight) ? weight : undefined}>
-				{weight != null ? `${Math.round(weight * 100)}%` : "—"}
-			</Chip>,
-		);
-		// A rule closes a line, never the last one: one grid item across all three columns.
-		if (index < signals.length - 1) {
-			signalCells.push(
-				<SignalRuleSlot key={`${signal.key}-rule`}>
-					<Separator $dashed $status="edge" />
-				</SignalRuleSlot>
-			);
-		}
-	}
+	const groupRows: React.ReactNode[] = listed.map((group) => (
+		<Row key={group.id}>
+			<Stack $grow>
+				<Column>
+					<TextLink href={buildHref("findings")} $status="accent" $underline={false}>
+						{group.label ?? group.name}
+					</TextLink>
+					<SubtleText>
+						{group.canonical?.path ? ellipsisPath(group.canonical.path, 2) : `${group.kind} group`}
+					</SubtleText>
+				</Column>
+			</Stack>
+			<Chip $nowrap>{memberWord(group.count)}</Chip>
+			<Chip $nowrap $status={statusOf("accent")}>
+				{fixed(group.minScore ?? Number.NaN)}
+			</Chip>
+		</Row>
+	));
 
 	return (
 		<Stack>
@@ -177,20 +119,7 @@ export const SummaryBoard = ({
 				>
 					{groupRows.length === 0 ? <Empty>No groups — nothing matched anything.</Empty> : withRules(groupRows)}
 				</Panel>
-				<Panel heading="How the verdict is computed" actions={<SubtleText>weights × group scores, normalized</SubtleText>}>
-					{signals.length === 0 ? (
-						<Empty>No signals — this report weighs nothing.</Empty>
-					) : (
-						<SignalGrid>{signalCells}</SignalGrid>
-					)}
-					{thresholds ? (
-						<NoteBlock>
-							<Prose>
-								<PlainText $tone="dim">{thresholds}</PlainText>
-							</Prose>
-						</NoteBlock>
-					) : null}
-				</Panel>
+				<VerdictPanel config={data.config} compact />
 			</Grid>
 		</Stack>
 	);

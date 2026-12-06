@@ -20,6 +20,7 @@ import {
 } from "@md-code/sections/default/report/model/pair/snapshot/rows";
 import type { MarksByLine } from "@md-code/sections/default/report/model/pair/snapshot/rows";
 import { matchRows } from "@md-code/sections/default/report/model/pair/snapshot/match";
+import { captionOf } from "@md-code/sections/default/report/model/lanes/words";
 import type { SnapshotBoard } from "@md-code/sections/default/report/model/pair/snapshot/board";
 import type { SnapshotLane, SnapshotMark } from "@md-code/sections/default/report/model/pair/snapshot/lanes";
 
@@ -55,7 +56,7 @@ const valueText = (prop: string, value: string | null): string => (value === nul
 export const buildStylesBoard = (
 	pair: ReportPair | null | undefined,
 	compareCss: (leftTag: string | undefined, leftCss: unknown, rightTag: string | undefined, rightCss: unknown) => CssComparison,
-	similarity: (a: string, b: string) => number,
+	_similarity: (a: string, b: string) => number,
 ): SnapshotBoard | null => {
 	const leftRows = pair?.snapshots?.left?.html;
 	const rightRows = pair?.snapshots?.right?.html;
@@ -78,18 +79,14 @@ export const buildStylesBoard = (
 
 		// A header row per node, then one row per relevant property. The header EXPLAINS
 		// itself: `div · no styles` when nothing was resolved for this role, otherwise
-		// the tag. The center shows % only when it is not 100%. The header is the PARENT
-		// of its block, indented to the node's own depth.
+		// the tag and how its properties ended. The header is the PARENT of its block,
+		// indented to the node's own depth.
 		const leftHeader = `sh${index}l`;
 		const rightHeader = `sh${index}r`;
 		const leftText = cmp.total === 0 ? `${nodeLabel} · no styles` : nodeLabel;
 		const rightText = cmp.total === 0 ? `${rightLabel} · no styles` : rightLabel;
 		const midText =
-			cmp.total === 0
-				? leftText
-				: cmp.same === cmp.total
-					? nodeLabel
-					: `${nodeLabel} · ${Math.round((cmp.same / cmp.total) * 100)}%`;
+			cmp.total === 0 ? leftText : captionOf(nodeLabel, cmp.same === cmp.total ? "same" : "differs");
 		const nodeDepth = nodePair.left.depth ?? 0;
 		const at = { line: nodePair.left.line, indent: nodeDepth, blockParent: true };
 		styleLeft.push({ id: leftHeader, text: leftText, ...at, label: nodeLabel });
@@ -119,15 +116,15 @@ export const buildStylesBoard = (
 			const leftId = `sp${index}l${position}`;
 			const rightId = `sp${index}r${position}`;
 			const midId = `spm${index}p${position}`;
-			// THE COLOR MODEL: a property on BOTH sides is a duplicate — equal values are
-			// 100% (no number), different values a partial duplicate, red. A one-sided
-			// property is unique (green stub): the absent side's row leaves the lane.
+			// THE COLOR MODEL: a property on BOTH sides is a duplicate — equal values ended
+			// `same`, different values ended `differs`, red. A one-sided property is unique
+			// (green stub): the absent side's row leaves the lane.
 			const shared = row.left !== null && row.right !== null;
 			const leftLine = valueText(row.prop, row.left);
 			const rightLine = valueText(row.prop, row.right);
-			// The mid caption carries the COMPUTED value similarity, never a fixed 50%.
-			const degree = shared ? similarity(row.left ?? "", row.right ?? "") : 1;
-			const midLine = row.same ? row.prop : shared ? `${row.prop} · ${Math.round(degree * 100)}%` : row.prop;
+			// The mid caption states how the property ended: `same`, `differs`, or — when
+			// only one side carries it — `one side only`.
+			const midLine = captionOf(row.prop, !shared ? "oneSided" : row.same ? "same" : "differs");
 			// A property is indented under its header; its OWN lane carries the comparison.
 			const sub = { line: nodePair.left.line, indent: nodeDepth + 1, label: row.prop };
 			styleLeft.push({ id: leftId, text: leftLine, ...sub });

@@ -43,14 +43,13 @@ export const GroupBrowser = ({
 	data,
 	params,
 	statusOf,
-	memberWord = "item(s)",
+	memberWord = (count: number): string => `${count} ${count === 1 ? "item" : "items"}`,
 	modes,
 	engine,
 	snapshotDeps,
 	cliNote,
 	defaultMode,
 	signatureNote,
-	percentOf,
 }: GroupBrowserProps) => {
 	const [filter, setFilter] = useState("");
 	const groups = data.groups.filter(
@@ -97,7 +96,7 @@ export const GroupBrowser = ({
 						{focused.label}
 					</Chip>{" "}
 					<Chip $nowrap $status={statusOf("accent")}>
-						{fixed(focused.confidence ?? Number.NaN)}
+						{fixed(focused.score ?? Number.NaN)}
 					</Chip>{" "}
 					<OpenLink href={buildHref("pair", { id: focused.id })}>open pair →</OpenLink>
 				</HeadLine>
@@ -111,7 +110,6 @@ export const GroupBrowser = ({
 					cliNote={cliNote}
 				defaultMode={defaultMode}
 				signatureNote={signatureNote}
-				percentOf={percentOf}
 				/>
 				{focused.fix ? <ActionNote text={focused.fix.text} /> : null}
 			</Panel>
@@ -133,8 +131,8 @@ export const GroupBrowser = ({
 								<>
 									<Chip $status={statusOf("violet")}>{selected.kind}</Chip>
 									<SubtleText>
-										{selected.count} {memberWord} · {selected.duplicates} duplicate · strongest{" "}
-										{fixed(selected.maxConfidence ?? Number.NaN)} · weakest {fixed(selected.minConfidence ?? Number.NaN)}
+										{memberWord(selected.count)} · {selected.duplicates} duplicate · strongest{" "}
+										{fixed(selected.maxScore ?? Number.NaN)} · weakest {fixed(selected.minScore ?? Number.NaN)}
 									</SubtleText>
 								</>
 							}

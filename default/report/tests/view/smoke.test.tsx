@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { ThemeProvider } from "styled-components";
 import { reportTheme } from "@md-code/styles/themes";
 import { describe, expect, it } from "vitest";
 
 import { PairBrowser } from "@md-code/sections/default/report/PairBrowser/index";
+import { FindingsTable } from "@md-code/sections/default/report/FindingsTable/index";
 import { lensesEngine } from "@md-code/sections/default/report/pair-lenses/index";
 import { ReportShell } from "@md-code/sections/default/report/ReportShell/index";
-import type { ReportData, ReportPair } from "@md-code/sections/default/report/model/types";
+import type { ReportData, ReportFinding, ReportPair } from "@md-code/sections/default/report/model/types";
 
 // The section reads the nearest `@md` contract theme; the tests install the
 // committed report zone theme around it, exactly like the report root does.
@@ -41,7 +42,7 @@ const pair = (over: Partial<ReportPair> = {}): ReportPair => ({
 const data = (over: Partial<ReportData> = {}): ReportData => ({
 	meta: { tool: "uniqueness", version: "1.0.0", repoName: "fixture" },
 	stats: { findings: 1, pairs: 1, groups: 0, folders: 1 },
-	byKind: [{ value: "dup", count: 1 }],
+	kinds: [{ id: "dup", label: "Duplicates", count: 1 }],
 	signals: [{ key: "structure", label: "Structure", what: "what the code builds" }],
 	findings: [
 		{
@@ -51,7 +52,7 @@ const data = (over: Partial<ReportData> = {}): ReportData => ({
 			hasPair: true,
 			left: { name: "local", path: "src/a.ts" },
 			right: { name: "canon", path: "src/b.ts" },
-			confidence: 0.87,
+			score: 0.87,
 		},
 	],
 	pairs: [pair()],
@@ -59,6 +60,32 @@ const data = (over: Partial<ReportData> = {}): ReportData => ({
 	folders: { path: "", name: "", depth: 0 },
 	...over,
 });
+
+/** A group row: one anchor, several kinds, each member its own pair. */
+const groupFinding = (over: Partial<ReportFinding> = {}): ReportFinding => ({
+	id: "g1",
+	kind: "groupOfDuplicates",
+	label: "Group of duplicates",
+	kinds: [
+		{ id: "duplicate", label: "Duplicate" },
+		{ id: "duplicatedPart", label: "Partial" },
+	],
+	hasPair: false,
+	left: { name: "ContentChunkWithThinking", path: "src/mistral.ts", line: 1 },
+	members: [
+		{ id: "m1", name: "Message", path: "src/openai.ts", line: 3, score: 0.9, kind: "duplicate" },
+		{ id: "m2", name: "Message", path: "src/anthropic.ts", line: 5, score: 0.8, kind: "duplicate" },
+		{ id: "m3", name: "Message", path: "src/google.ts", line: 7, score: 0.7, kind: "duplicate" },
+	],
+	...over,
+});
+
+const groupData = (): ReportData =>
+	data({
+		stats: { findings: 1, pairs: 3, groups: 1, folders: 1 },
+		findings: [groupFinding()],
+		pairs: [pair({ findingId: "m1" }), pair({ findingId: "m2" }), pair({ findingId: "m3" })],
+	});
 
 describe("PairBrowser", () => {
 	it("draws the findings list, the mode strip and the board of the selected pair", () => {
@@ -89,6 +116,53 @@ describe("PairBrowser", () => {
 		const filter = screen.getByRole("textbox");
 		filter.textContent = "nothing-matches-this";
 		expect(document.querySelectorAll("[data-column]").length).toBe(2);
+	});
+
+	it("badges every group kind with its whole label, never a clipped word", () => {
+		render(themed(<PairBrowser data={groupData()} selected="g1" hrefOf={(id) => `#/pair?id=${id}`} membersLabel="other:" />));
+		expect(screen.getAllByText("Duplicate").length).toBeGreaterThan(0);
+		expect(screen.getByText("Partial")).toBeTruthy();
+		expect(screen.queryByText("Dupl")).toBeNull();
+	});
+
+	it("renders the switcher label only when the report supplies one", () => {
+		const { unmount } = render(themed(<PairBrowser data={groupData()} selected="g1" hrefOf={(id) => `#/pair?id=${id}`} />));
+		expect(screen.queryByTestId("member-switcher-label")).toBeNull();
+		unmount();
+		render(themed(<PairBrowser data={groupData()} selected="g1" hrefOf={(id) => `#/pair?id=${id}`} membersLabel="other:" />));
+		expect(screen.getByTestId("member-switcher-label").textContent).toBe("other:");
+	});
+
+	it("switches only the right side, leaving the group anchor open", () => {
+		const { container } = render(
+			themed(<PairBrowser data={groupData()} selected="g1" hrefOf={(id) => `#/pair?id=${id}`} membersLabel="other:" />),
+		);
+		expect(container.querySelector('[data-testid="pair-panel"]')?.getAttribute("data-finding-id")).toBe("g1");
+		const tabs = container.querySelectorAll('[data-testid="member-tab"]');
+		expect(tabs.length).toBe(3);
+		fireEvent.click(tabs[1]);
+		expect(container.querySelector('[data-testid="pair-panel"]')?.getAttribute("data-finding-id")).toBe("g1");
+		expect(container.querySelector('[data-testid="pair-loc-b"]')?.getAttribute("data-path")).toBe("src/anthropic.ts");
+	});
+});
+
+describe("FindingsTable", () => {
+	it("badges every kind of a group row with its full label", () => {
+		render(
+			themed(
+				<FindingsTable
+					data={groupData()}
+					statusOf={() => undefined}
+					kinds={[
+						{ id: "duplicate", label: "Duplicate", count: 1 },
+						{ id: "duplicatedPart", label: "Partial", count: 1 },
+					]}
+				/>,
+			),
+		);
+		expect(screen.getByText("Duplicate")).toBeTruthy();
+		expect(screen.getByText("Partial")).toBeTruthy();
+		expect(screen.queryByText("Dupl")).toBeNull();
 	});
 });
 

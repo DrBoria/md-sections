@@ -131,8 +131,9 @@
 		"test": "vitest run",
 		"lint": "eslint . && stylelint '**/*.{css,ts,tsx}' && tsc --noEmit",
 		"lint:fix": "eslint . --fix && stylelint '**/*.{css,ts,tsx}' --fix",
-		"build": "vite build && npm run types",
-		"types": "node ../../utils/scripts/emit-types.mjs",
+		"build": "vite build && npm run types && npm run build:driver",
+		"build:driver": "node scripts/build-browser-driver.mjs",
+		"types": "node scripts/emit-types.mjs",
 		"version-packages": "changeset version",
 		"release": "pnpm build && changeset publish"
 	},

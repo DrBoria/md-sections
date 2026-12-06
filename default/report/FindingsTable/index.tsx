@@ -31,13 +31,15 @@ import { FindingsToolbar } from "./Toolbar/index";
 /**
  * The six columns as one proportional template. The proportions are the baseline
  * screen's own column widths (132 / 315 / 409 / 84 / 283 / 92 px at 1440) taken
- * as shares of the same panel: the kind chips, the two names — the canonical and
- * the peer path are the widest — the confidence, the four signal pills on ONE
- * line, and the way in. Every column may shrink to zero (`minmax(0, …)`), so a
- * long name or path wraps inside its own cell and the panel never widens.
+ * as shares of the same panel: the kind chips, the two names — the local and the
+ * canonical path are the widest — the score, the four signal pills on ONE line,
+ * and the way in. Every column may shrink to zero (`minmax(0, …)`), so a long
+ * name or path wraps inside its own cell and the panel never widens. The kind
+ * column is wide enough for the full label (`Group of duplicates`) so a badge is
+ * never clipped into a half word.
  */
 const COLS_TEMPLATE =
-	"minmax(0, 6fr) minmax(0, 18fr) minmax(0, 20fr) minmax(0, 5fr) minmax(0, 18fr) minmax(0, 6fr)";
+	"minmax(0, 9fr) minmax(0, 17fr) minmax(0, 18fr) minmax(0, 5fr) minmax(0, 17fr) minmax(0, 6fr)";
 
 /** Every finding in one filterable, sortable table — kind, names, signals, link. */
 export const FindingsTable = ({
@@ -45,23 +47,26 @@ export const FindingsTable = ({
 	statusOf,
 	kinds,
 	localLabel = "Local",
+	canonicalLabel = "Canonical",
 	note,
-	clusters = false,
 }: FindingsTableProps) => {
 	const [kind, setKind] = useState("all");
 	const [query, setQuery] = useState("");
-	const [sort, setSort] = useState<string>("confidence-desc");
+	const [sort, setSort] = useState<string>("score-desc");
 	// One threshold per comparison group: 0 means "do not filter on this group".
 	const [floors, setFloors] = useState<Record<string, number>>({});
 	const [page, setPage] = useState(0);
 
 	const signals: readonly ReportSignal[] = data.signals ?? [];
+	// A member of a group is addressed by the group's row; it keeps its pair page
+	// but never becomes a row of its own in this table.
+	const listed = data.findings.filter((finding) => finding.folded !== true);
 
 	const rows = useMemo(() => {
-		const filtered = data.findings.filter((finding) => passesFilters(finding, { kind, query, floors }));
+		const filtered = listed.filter((finding) => passesFilters(finding, { kind, query, floors }));
 
 		return sortFindings(filtered, sort);
-	}, [data.findings, kind, query, sort, floors]);
+	}, [listed, kind, query, sort, floors]);
 
 	const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
 	// A new filter (or order) starts the reader at the top of the new list.
@@ -76,11 +81,11 @@ export const FindingsTable = ({
 
 	const anyFloor = signals.some((signal) => (floors[signal.key] ?? 0) > 0);
 	// Whether a reset would change anything — the toolbar shows its button then.
-	const dirty = kind !== "all" || query !== "" || anyFloor || sort !== "confidence-desc";
+	const dirty = kind !== "all" || query !== "" || anyFloor || sort !== "score-desc";
 	const reset = (): void => {
 		setKind("all");
 		setQuery("");
-		setSort("confidence-desc");
+		setSort("score-desc");
 		setFloors({});
 		setPage(0);
 	};
@@ -94,14 +99,14 @@ export const FindingsTable = ({
 		);
 	}
 	for (const finding of pageRows) {
-		body.push(<FindingsRow key={finding.id} finding={finding} statusOf={statusOf} clusters={clusters} />);
+		body.push(<FindingsRow key={finding.id} finding={finding} statusOf={statusOf} />);
 	}
 
 	const headerCols = [
 		{ text: "Kind" },
 		{ text: localLabel },
-		{ text: "Canonical / peer" },
-		{ text: "Confidence" },
+		{ text: canonicalLabel },
+		{ text: "Score" },
 		{ text: "Signals" },
 		{ text: "Diff" },
 	];
@@ -109,8 +114,8 @@ export const FindingsTable = ({
 	return (
 		<Panel
 			heading={
-				<span data-testid="findings-count" data-value={rows.length}>
-					{`Findings (${rows.length})`}
+				<span data-testid="findings-count" data-value={data.stats.findings}>
+					{`Findings (${data.stats.findings})`}
 				</span>
 			}
 			actions={note ? <SubtleText>{note}</SubtleText> : null}
@@ -125,7 +130,6 @@ export const FindingsTable = ({
 				/>
 				<FindingsToolbar
 					kinds={kinds}
-					byKind={data.byKind}
 					signals={signals}
 					statusOf={statusOf}
 					kind={kind}

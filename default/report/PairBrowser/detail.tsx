@@ -48,20 +48,26 @@ const Output = styled.pre`
 export interface PairDetailProps {
 	/** The pair on screen. */
 	pair?: ReportPair;
+	/** The sentence the run printed for the finding; it wins over `pair.cli`. */
+	message?: string;
 	/** The caption above the output; the report's own words. */
 	title?: React.ReactNode;
 	/** What the block says about itself. */
 	note?: React.ReactNode;
 }
 
-/** The terminal text of one pair, verbatim, or nothing when the payload has none. */
+/**
+ * The text of the console block: the finding's own message, which is what the
+ * ESLint rule prints, and the pair's `cli` text only as its fallback.
+ */
 export const PairDetail = ({
 	pair,
+	message,
 	title = "CLI Output",
 	note = "what the terminal prints for this function",
 }: PairDetailProps) => {
-	const cli = pair?.cli;
-	if (typeof cli !== "string" || cli === "") return null;
+	const text = message !== undefined && message.trim() !== "" ? message : pair?.cli;
+	if (typeof text !== "string" || text === "") return null;
 
 	return (
 		<Panel>
@@ -69,7 +75,7 @@ export const PairDetail = ({
 				<OutputName>{title}</OutputName>
 				{note ? <span>{note}</span> : null}
 			</OutputHead>
-			<Output data-testid="pair-cli">{cli}</Output>
+			<Output data-testid="pair-cli">{text}</Output>
 		</Panel>
 	);
 };

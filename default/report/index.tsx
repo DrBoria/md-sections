@@ -14,6 +14,7 @@
 
 export { ReportShell, type ReportShellProps } from "./ReportShell/index";
 export { SummaryBoard, type SummaryBoardProps } from "./SummaryBoard/index";
+export { VerdictPanel, type VerdictPanelProps } from "./VerdictPanel/index";
 export { FindingsTable } from "./FindingsTable/index";
 export type { FindingsTableProps } from "./model/screen";
 export { GroupBrowser, type GroupBrowserProps } from "./GroupBrowser/index";
@@ -36,5 +37,18 @@ export { GUTTERS, gutterFor } from "./model/gutter";
 export { buildHref, useRoute, TABS } from "./model/hash";
 export { PAGE_SIZE, SORTS, sortFindings } from "./model/table";
 export { passesFilters, scoreOf } from "./model/filters";
+export { pairDecisionOf } from "./model/score";
+export { FRAME_WORDS } from "./model/frame-words";
 export type { FilterableFinding, FindingDecision, FindingFilters } from "./model/filters";
-export type { ReportData, ReportFinding, ReportGroup, ReportPair, ReportPart } from "./model/types";
+export type {
+	ReportConfidenceConfig,
+	ReportConfigCategory,
+	ReportConfigRule,
+	ReportData,
+	ReportEngineDecision,
+	ReportFinding,
+	ReportGroup,
+	ReportPageKind,
+	ReportPair,
+	ReportVerdictConfig,
+} from "./model/types";

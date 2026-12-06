@@ -16,6 +16,7 @@ import type { PairRange, ReportPair, ReportPairEnd, ReportPairRow, ReportPairSpa
 import type { PaintedColumn, PaintedMark } from "@md-code/sections/default/report/model/pair/marks";
 import { columnOf } from "@md-code/sections/default/report/model/lanes/paint";
 import { withCorridor } from "@md-code/sections/default/report/model/lanes/paint";
+import { captionOf, laneCaptionOf, stateOfShare } from "@md-code/sections/default/report/model/lanes/words";
 import { astItemsOf, astRootOf, eachNode } from "@md-code/sections/default/report/model/lanes/tree";
 import type { AstNode } from "@md-code/sections/default/report/model/lanes/tree";
 
@@ -31,23 +32,23 @@ export interface AstLane {
 
 /**
  * What the AST group actually MATCHED: one row per block, with the piece it is and
- * what it is worth. The rows come from the data (`ast.blocks`), so the caption and
- * the verdict count the same blocks. Pieces compared and NOT corresponding
- * (`ast.unmatched`) get a row too, with no number: they are in no percentage, and
- * a board that lists their rows while the middle column says nothing leaves them
- * dangling.
+ * how it ended. The rows come from the data (`ast.blocks`), so the caption and the
+ * verdict count the same blocks. Pieces compared and NOT corresponding
+ * (`ast.unmatched`) get a row too: they were compared and did not correspond, so
+ * they state `differs` — a board that lists their rows while the middle column
+ * says nothing leaves them dangling.
  */
 export const astMatchOf = (pair: ReportPair | null | undefined): { id: string; text: string }[] => [
 	...(pair?.analysis?.ast?.blocks ?? []).map((block) => ({
 		id: `m:${block.index}`,
-		// The piece and, ONLY when it is not an exact match, its share.
-		text: block.percent === null ? block.form : `${block.form} · ${block.percent}%`,
+		// The piece and how it ended: an exact match is `same`, a partial one `differs`.
+		text: captionOf(block.form, stateOfShare(block.percent)),
 	})),
 	// A ONE-SIDED piece has no counterpart, so it has no MATCH row: it exists on one
 	// side only, and its green stub lane is its whole statement.
 	...(pair?.analysis?.ast?.unmatched ?? [])
 		.filter((block) => block.oneSided !== true)
-		.map((block) => ({ id: `m:${block.index}`, text: block.form })),
+		.map((block) => ({ id: `m:${block.index}`, text: captionOf(block.form, "differs") })),
 ];
 
 /** The corridor of the AST frame: the tree strips are narrow captions, so every
@@ -85,9 +86,9 @@ export const astColumnsOf = (
 		scrollY: "tree",
 		items: astItemsOf(pair, side),
 	});
-	// The middle column is the MATCH, not the code: one row per piece, with what it is
-	// worth. Each match row states the BLOCK it stands for and the same arithmetic the
-	// verdict uses, so a stronger piece reads as stronger evidence.
+	// The middle column is the MATCH, not the code: one row per piece, stating the
+	// BLOCK it stands for and how the two sides of it ended — `same` or `differs`,
+	// never a share to read off.
 	const match: PaintedColumn = {
 		id: "2",
 		mirrored: false,
@@ -134,9 +135,16 @@ const headLinesOf = (root: AstNode): string[] => {
  * object/array/pattern), never its descendants, since a descendant has its own lane.
  */
 export const astConnectionsOf = (pair: ReportPair | null | undefined): AstLane[] => {
+	// What each block was compared AS, and how it ended — the SAME caption the middle
+	// match column prints. A block with no counterpart says so in words, so its green
+	// stub is never a silent arc.
+	const captions = new Map<number, string>();
+	for (const block of pair?.analysis?.ast?.blocks ?? [])
+		captions.set(block.index, captionOf(block.form, stateOfShare(block.percent)));
+	for (const block of pair?.analysis?.ast?.unmatched ?? [])
+		captions.set(block.index, captionOf(block.form, block.oneSided === true ? "oneSided" : "differs"));
 	// The pieces that were compared and did not correspond: they get a lane too, in the
-	// `differs` tone and with no number — they are in no percentage, but their rows are
-	// on the board and silence about them read as a bug.
+	// `differs` tone — their rows are on the board and silence about them read as a bug.
 	const unmatched = new Set((pair?.analysis?.ast?.unmatched ?? []).map((block) => block.index));
 	const sides = ([0, 1] as const).map((side) => {
 		const byBlock = new Map<number, AstNode>();
@@ -179,7 +187,7 @@ export const astConnectionsOf = (pair: ReportPair | null | undefined): AstLane[]
 			lanes.push({
 				id: `b:${block}:stub`,
 				tone: "differs",
-				label: null,
+				label: laneCaptionOf(captions.get(block), [{ items: codeLines[column] }]),
 				ends: [{ column, items: codeLines[column] }],
 				marks,
 				segments,
@@ -198,7 +206,8 @@ export const astConnectionsOf = (pair: ReportPair | null | undefined): AstLane[]
 			a.twin = { column: b.column, line: b.line, from: b.from, to: b.to };
 			b.twin = { column: a.column, line: a.line, from: a.from, to: a.to };
 		}
-		lanes.push({ id: `b:${block}`, tone: unmatched.has(block) ? "differs" : "same", label: null, ends, marks, segments });
+		const state = unmatched.has(block) ? "differs" : "same";
+		lanes.push({ id: `b:${block}`, tone: state, label: laneCaptionOf(captions.get(block), ends, state), ends, marks, segments });
 	}
 
 	return lanes;

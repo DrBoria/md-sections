@@ -9,6 +9,7 @@
 
 import type { ReportPair, ReportPairEnd } from "@md-code/sections/default/report/model/types";
 import { nameRangesOf } from "@md-code/sections/default/report/model/lanes/names";
+import { laneCaptionOf } from "@md-code/sections/default/report/model/lanes/words";
 import { segmentMarksOf } from "@md-code/sections/default/report/model/pair/marks";
 import type { RangedMark } from "@md-code/sections/default/report/model/pair/marks";
 
@@ -51,6 +52,8 @@ export const correspondencesOf = (
 		// The builders emit `diff` for a one-sided member; the target board's contract theme
 		// names that green status `differs`.
 		const tone = conn.tone === "diff" ? "differs" : "same";
+		// The state a two-ended lane without a label states: what its tone says it is.
+		const bothSides = tone === "differs" ? "differs" : "same";
 		if (segments !== null) {
 			// ONE RIBBON, ONLY ITS OWN RANGES. A segment covers its own rows, so its ribbon
 			// must carry ONLY the ranges written on those rows — and its twins WITHIN that
@@ -70,7 +73,9 @@ export const correspondencesOf = (
 					{ column: "0", items: segment.left ?? [] },
 					{ column: "1", items: segment.right ?? [] },
 				].filter((end) => end.items.length > 0);
-				connections.push({ id, tone, label: conn.label, ends, marks: perSegment[index] ?? [] });
+				// A segment with no end at all has nothing to draw: no ribbon, no caption.
+				if (ends.length === 0) return;
+				connections.push({ id, tone, label: laneCaptionOf(conn.label, ends, bothSides), ends, marks: perSegment[index] ?? [] });
 				for (const end of ends) for (const item of end.items) chosen.add(`${end.column}\u0000${item}`);
 			});
 			continue;
@@ -90,7 +95,7 @@ export const correspondencesOf = (
 		connections.push({
 			id: conn.connectionId,
 			tone,
-			label: conn.label,
+			label: laneCaptionOf(conn.label, conn.ends ?? [], bothSides),
 			ends: (conn.ends ?? []).map((end) => ({ column: end.column, items: end.items })),
 			marks: laneMarks,
 		});

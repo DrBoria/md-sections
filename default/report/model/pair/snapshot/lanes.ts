@@ -17,6 +17,7 @@
 import type { LineRow } from "@md-code/sections/default/data-display/CodeDiff/model/index";
 import type { PairRange, ReportPairEnd } from "@md-code/sections/default/report/model/types";
 import { sameTag } from "@md-code/sections/default/report/model/pair/snapshot/match";
+import { captionOf, laneCaptionOf } from "@md-code/sections/default/report/model/lanes/words";
 import type { matchRows, SnapshotSignal } from "@md-code/sections/default/report/model/pair/snapshot/match";
 import { codeMark, pushMark, twinsOf, wordRangeOf } from "@md-code/sections/default/report/model/pair/snapshot/rows";
 import type { MarksByLine } from "@md-code/sections/default/report/model/pair/snapshot/rows";
@@ -38,9 +39,9 @@ export const labelOf = (left: { tag?: string | null; role?: string | null; name?
 	signal === "a11y" ? left.role || left.name || left.tag || "" : left.tag || "";
 
 /**
- * The middle column's text: the label, and the share ONLY when the two are not the
- * same thing. Same tag (or a synonym) needs no number — it IS the duplicate; a
- * reader row speaks for itself when its role and name agree.
+ * The middle column's text: the label and how the pair ended — `same` when the two
+ * are the same thing (equal tags or synonyms; an a11y row whose role and name
+ * agree), `differs` otherwise.
  */
 export const matchTextOf = (
 	pair: { sim: number; left: { tag?: string | null }; right: { tag?: string | null } },
@@ -48,7 +49,7 @@ export const matchTextOf = (
 	signal: SnapshotSignal,
 ): string => {
 	const exact = signal === "a11y" ? pair.sim >= 1 : sameTag(pair.left.tag ?? undefined, pair.right.tag ?? undefined);
-	return exact ? label : `${label} · ${Math.round(pair.sim * 100)}%`;
+	return captionOf(label, exact ? "same" : "differs");
 };
 
 /**
@@ -97,7 +98,7 @@ export const connectionsOf = (
 		// same word on the other side — code↔code and snapshot↔snapshot.
 		twinsOf(marks, "0", "4");
 		twinsOf(marks, "1", "3");
-		connections.push({ id: `snap:${index}`, tone: "same", label: null, ends, marks });
+		connections.push({ id: `snap:${index}`, tone: "same", label: laneCaptionOf(midText, ends), ends, marks });
 	});
 
 	return { connections, marksByLine };

@@ -3,8 +3,8 @@
 // Rows are matched the way the ENGINE matches nodes: two interactive elements
 // (`input` ↔ `button`) correspond fully, otherwise by tag affinity (a `div` and a
 // `section` correspond as generic containers, `b` ≡ `strong`), refined by the CSS
-// they carry. A pair is shown with its agreement % unless the two tags are
-// exactly equal or synonyms — then no number (they ARE the same thing).
+// they carry. A pair is shown with the state it ended in (`same` or `differs`)
+// unless the two tags are exactly equal or synonyms — then it is the same thing.
 
 import type { ReportSnapshotRow } from "@md-code/sections/default/report/model/types";
 
@@ -73,7 +73,7 @@ const INTERACTIVE = new Set([
 ]);
 const interactiveTag = (tag: string | undefined): boolean => INTERACTIVE.has(String(tag || "").toLowerCase());
 
-/** The tags are "the same" (no % shown) when equal or synonyms. */
+/** The tags are the same thing when equal or synonyms. */
 export const sameTag = (a: string | undefined, b: string | undefined): boolean => tagAffinity(a, b) === 1;
 
 const cssPairs = (css: Readonly<Record<string, string>> | undefined): Set<string> =>

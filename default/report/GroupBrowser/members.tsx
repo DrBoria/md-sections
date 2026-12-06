@@ -30,7 +30,7 @@ export function MemberList({ groupId, members, activeId }: MemberListProps) {
 				>
 					<Ellipsis>{member.name}</Ellipsis>
 					<MemberPath>{`${member.path}:${member.line}`}</MemberPath>
-					<Chip $nowrap>{fixed(member.confidence ?? Number.NaN)}</Chip>
+					<Chip $nowrap>{fixed(member.score ?? Number.NaN)}</Chip>
 				</MemberRow>
 			))}
 		</>

@@ -6,9 +6,14 @@
 
 import type { ScoreFact, ScoreNote, ScorePanelProps, ScorePart } from "@md-code/components/score-panel";
 import type { ScorePill } from "@md-code/components/score-pills";
-import { fixed, percent } from "@md-code/utils/format";
+import { fixed } from "@md-code/utils/format";
 
-import type { ReportDecision, ReportFinding } from "@md-code/sections/default/report/model/types";
+import type {
+	ReportData,
+	ReportDecision,
+	ReportEngineDecision,
+	ReportFinding,
+} from "@md-code/sections/default/report/model/types";
 
 /** A finding kind, a severity, a signal key or a note tone → a status key. */
 type StatusOf = (key: string) => string | undefined;
@@ -17,7 +22,7 @@ type StatusOf = (key: string) => string | undefined;
 const HEADING = "Why this verdict";
 
 /** What the panel's number is a reading of. */
-const VALUE_LABEL = "confidence";
+const VALUE_LABEL = "score";
 
 /** The mark the suggested action opens with. */
 const ACTION_MARK = "Fix.";
@@ -74,7 +79,7 @@ export const scorePanelOf = (finding: ReportFinding, statusOf: StatusOf): ScoreP
 	return {
 		heading: HEADING,
 		status: statusOf(finding.kind ?? ""),
-		value: decision.confidence ?? Number.NaN,
+		value: decision.score ?? Number.NaN,
 		valueLabel: VALUE_LABEL,
 		thresholds: thresholdsOf(decision),
 		parts: partsOf(decision, statusOf),
@@ -92,9 +97,7 @@ export const scorePillsOf = (finding: ReportFinding, statusOf: StatusOf): readon
 			label: signal.short ?? signal.label,
 			value: signal.score,
 			status: statusOf(signal.key),
-			title: `${signal.label} ${fixed(signal.score)} · ${percent(signal.weight)}% weight · ${percent(
-				signal.contribution,
-			)}% of the verdict`,
+			title: `${signal.label} ${fixed(signal.score)} · weight ${signal.weight}`,
 			weight: signal.weight,
 			contribution: signal.contribution,
 			applied: signal.applied,
@@ -102,4 +105,19 @@ export const scorePillsOf = (finding: ReportFinding, statusOf: StatusOf): readon
 	}
 
 	return pills;
+};
+
+/**
+ * The engine decision the pair page must print: the one stored under the pair's
+ * own id. A group row points at the pair of its representative member (`pairId`),
+ * so the verdict follows the pair actually drawn, not the row that linked here.
+ */
+export const pairDecisionOf = (
+	data: ReportData,
+	id: string | undefined,
+): ReportEngineDecision | undefined => {
+	if (id === undefined) return undefined;
+	const row = data.findings.find((finding) => finding.id === id);
+
+	return data.decisions?.[row?.pairId ?? id];
 };

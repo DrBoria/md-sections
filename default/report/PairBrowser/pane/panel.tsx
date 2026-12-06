@@ -1,6 +1,7 @@
 import { Empty } from "@md-code/components/empty";
 import { SubtleText } from "@md-code/components/subtle-text";
 import { entityId } from "@md-code/sections/default/report/model/entity";
+import { switchableMembersOf } from "@md-code/sections/default/report/model/kinds";
 import { Panel } from "@md-code/sections/default/report/Panel/index";
 import { Chip } from "@md-code/components/chip";
 import { fixed, location } from "@md-code/utils/format";
@@ -8,10 +9,9 @@ import { ellipsisPath } from "@md-code/utils/text";
 import React from "react";
 
 import { PairPane } from "./index";
-import { Body, Loc, Locs, MemberMeta, MemberTab, Message, Stand, Switcher, SwitcherLabel } from "./styles";
+import { Body, Loc, Locs, MemberMeta, MemberTab, Stand, Switcher, SwitcherLabel } from "./styles";
 import { Nav } from "./nav";
 import type { PairPanelProps } from "./types";
-import { PairMembers } from "./members";
 
 // ── THE OPEN PAIR, IN FULL ──────────────────────────────────────────────────
 //
@@ -22,10 +22,6 @@ import { PairMembers } from "./members";
 //
 // Every branch is a branch of the PAYLOAD, not a choice of this file: a finding
 // either has a pair, a body, or a sentence explaining its silence.
-
-/** The word the run uses for one absorbed item. */
-const MEMBER_WORD = "member(s)";
-
 
 /**
  * The pair the route opened: its verdict, its two places, the cluster switches,
@@ -47,7 +43,11 @@ export const PairPanel = ({
 	cliNote,
 	defaultMode,
 	signatureNote,
-	percentOf,
+	localLabel = "Local",
+	canonicalLabel = "Canonical",
+	membersLabel,
+	selectedMember,
+	onMemberSelect,
 }: PairPanelProps) => {
 	if (!finding) {
 		return (
@@ -58,10 +58,16 @@ export const PairPanel = ({
 	}
 
 	const members = finding.members ?? [];
+	// A group row carries its members as addressable pairs; older cluster rows carry
+	// one switch per absorbed item. Either list draws the same switcher.
+	const switchable = switchableMembersOf(finding);
 	const clusterMembers = finding.clusterMembers ?? [];
-	const dropped = typeof finding.dropped === "object" && finding.dropped !== null ? finding.dropped : null;
+	const switches: readonly { readonly id: string; readonly name?: string; readonly path?: string; readonly line?: number; readonly score?: number }[] =
+		switchable.length > 0 ? switchable : clusterMembers;
+	const activeId = selectedMember ?? finding.id;
+	const onSelect = onMemberSelect;
 	const headline = finding.right?.name ?? (members.length > 0 ? `↔ ${members.length} members` : "—");
-	const weakest = finding.clusterConfidence;
+	const weakest = finding.clusterScore;
 
 	return (
 		<>
@@ -70,32 +76,23 @@ export const PairPanel = ({
 				data-finding-id={finding.id}
 				data-kind={finding.kind ?? ""}
 				data-tier={finding.tier ?? ""}
-				data-confidence={fixed(finding.confidence ?? Number.NaN)}
+				data-score={fixed(finding.score ?? Number.NaN)}
 				$status={statusOf(finding.kind ?? "")}
 				heading={
 					<>
-						{finding.left?.name ?? "—"} <SubtleText>vs</SubtleText> {headline}
+						<SubtleText>{localLabel}</SubtleText> {finding.left?.name ?? "—"} <SubtleText>vs</SubtleText>{" "}
+						<SubtleText>{canonicalLabel}</SubtleText> {headline}
 					</>
 				}
 				actions={
 					<>
 						{finding.label ? <Chip $status={statusOf(finding.kind ?? "")}>{finding.label}</Chip> : null}
-						{finding.severityLabel ? (
-							<Chip
-								$status={statusOf(finding.severity ?? "")}
-								$nowrap
-								data-testid="severity-badge"
-								data-tier={finding.tier ?? ""}
-							>
-								{finding.severityLabel}
-							</Chip>
-						) : null}
 						<Chip $status="accent" $nowrap>
-							{fixed(finding.confidence ?? Number.NaN)}
+							{fixed(finding.score ?? Number.NaN)}
 						</Chip>
 						{Number.isFinite(weakest) ? (
 							<Chip $status={statusOf(finding.kind ?? "")} $nowrap>
-								cluster weakest {fixed(weakest ?? Number.NaN)}
+							weakest member score {fixed(weakest ?? Number.NaN)}
 							</Chip>
 						) : null}
 						{note}
@@ -103,45 +100,54 @@ export const PairPanel = ({
 					</>
 				}
 			>
-				<Message data-testid="pair-message">{finding.message}</Message>
 				<Locs>
 					<span
 						data-testid="pair-loc-a"
 						data-path={finding.left?.path ?? ""}
 						data-line={finding.left?.line ?? ""}
 					>
-						local <Loc>{location(finding.left)}</Loc>
+						{localLabel} <Loc>{location(finding.left)}</Loc>
 					</span>
 					<span
 						data-testid="pair-loc-b"
 						data-path={finding.right?.path ?? ""}
 						data-line={finding.right?.line ?? ""}
 					>
-						canonical <Loc>{location(finding.right)}</Loc>
+						{canonicalLabel} <Loc>{location(finding.right)}</Loc>
 					</span>
 				</Locs>
-				{clusterMembers.length > 0 ? (
+				{switches.length > 0 ? (
 					<Switcher
 						data-testid="member-switcher"
-						data-count={clusterMembers.length}
+						data-count={switches.length}
 						data-canonical={entityId(finding.left)}
 					>
-						<SwitcherLabel>right column</SwitcherLabel>
-						{clusterMembers.map((member) => (
+						{membersLabel ? (
+							<SwitcherLabel data-testid="member-switcher-label">{membersLabel}</SwitcherLabel>
+						) : null}
+						{switches.map((member) => (
 							<MemberTab
 								key={member.id}
 								href={hrefOf(member.id)}
-								$active={member.id === finding.id}
+								$active={member.id === activeId}
 								data-testid="member-tab"
 								data-member={entityId(member)}
 								data-finding-id={member.id}
-								data-confidence={fixed(member.confidence ?? Number.NaN)}
+								data-score={fixed(member.score ?? Number.NaN)}
 								data-line={member.line ?? ""}
-								aria-current={member.id === finding.id ? "true" : undefined}
+								aria-current={member.id === activeId ? "true" : undefined}
+								onClick={
+									onSelect === undefined
+										? undefined
+										: (event: React.MouseEvent<HTMLAnchorElement>) => {
+												event.preventDefault();
+												onSelect(member.id);
+										  }
+								}
 							>
 								<strong>{member.name ?? "—"}</strong>
 								<MemberMeta>
-									{ellipsisPath(member.path, 2)}:{member.line ?? "?"} · {fixed(member.confidence ?? Number.NaN)}
+									{ellipsisPath(member.path, 2)}:{member.line ?? "?"} · {fixed(member.score ?? Number.NaN)}
 								</MemberMeta>
 							</MemberTab>
 						))}
@@ -151,37 +157,24 @@ export const PairPanel = ({
 					finding.body ? (
 						<Body>{finding.body}</Body>
 					) : (
-						<Stand>
-							{dropped ? (
-								<>
-									Filtered out by <strong>{dropped.filter ?? "filter"}</strong>:{" "}
-									{dropped.reason ?? "a filter explained it away"}. The two sides are shown above.
-								</>
-							) : members.length > 0 ? (
-								<>
-									{members.length} {MEMBER_WORD} — listed below.
-								</>
-							) : (
-								<>This finding has no side-by-side diff.</>
-							)}
-						</Stand>
+						<Stand>This finding has no side-by-side diff.</Stand>
 					)
 				) : (
 					<PairPane
 						pair={pair}
+						message={finding.message}
 						decision={finding.decision}
 						modes={modes}
+						revealed
 						snapshotDeps={snapshotDeps}
 						tokenize={tokenize}
 						engine={engine}
 						cliNote={cliNote}
 						defaultMode={defaultMode}
 						signatureNote={signatureNote}
-						percentOf={percentOf}
 					/>
 				)}
 			</Panel>
-			<PairMembers members={members} />
 		</>
 	);
 };

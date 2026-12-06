@@ -11,6 +11,7 @@
 // zone theme says what they look like (README §3.4/§5).
 
 import type { LaneConnection } from "@md-code/sections/default/report/model/lanes/correspondence";
+import { stepCaption } from "@md-code/sections/default/report/model/lanes/words";
 import type { PaintedColumn, PaintedMark } from "@md-code/sections/default/report/model/pair/marks";
 import type { PairRange, ReportFlowStep, ReportPair } from "@md-code/sections/default/report/model/types";
 
@@ -83,7 +84,8 @@ export const flowOf = (pair: ReportPair | null | undefined, chosen: Set<string>,
 	const connections: LaneConnection[] = steps.map((step) => ({
 		id: `flow:${step.id}`,
 		tone: "same",
-		label: null,
+		// What the step compares: its sentence and its kind, never a silent arc.
+		label: stepCaption(step.text, step.kind),
 		ends: [
 			{ column: "0", items: [String(step.left)] },
 			{ column: FLOW_COLUMN, items: [step.id] },
