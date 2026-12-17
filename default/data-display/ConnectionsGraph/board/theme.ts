@@ -23,8 +23,8 @@ export interface GraphChrome {
 	readonly via: string;
 	/** `status.changed.content ?? highlighted` — the "same instance" accent. */
 	readonly same: string;
-	/** `status.failed.content ?? status.error.content ?? highlighted` — a finding
-	 *  (broken) arrow's ink. */
+	/** Strictly red (`#e5484d`), whatever the theme says — the owner's decision:
+	 *  a forbidden pair is strictly red. */
 	readonly broken: string;
 	/** The canvas surface (the base `section` pair). */
 	readonly canvas: string;
@@ -43,7 +43,7 @@ export const chromeOf = (theme: ThemeInterface): GraphChrome => ({
 	faint: theme.colors.status?.faint?.content ?? theme.colors.sectionContent,
 	via: theme.colors.status?.unique?.content ?? theme.colors.status?.added?.content ?? theme.colors.sectionContent,
 	same: theme.colors.status?.changed?.content ?? theme.colors.highlighted,
-	broken: theme.colors.status?.failed?.content ?? theme.colors.status?.error?.content ?? theme.colors.highlighted,
+	broken: "#e5484d",
 	canvas: theme.colors.section,
 	panel: theme.colors.overlay,
 	fill: theme.colors.overlay,

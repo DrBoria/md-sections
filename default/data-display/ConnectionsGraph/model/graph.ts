@@ -141,8 +141,10 @@ const routeAll = (scene: {
 	// kind on the centre — the targets stay bare.
 	let trunks: Trunk[] = [];
 	if (centre && positions.has(centre)) {
+		// The port follows the branch's direction: a kind that both leaves and enters the box has two ribbons, and the trunk is asked with one of its branches.
 		const portOfKind = (id: string, side: "left" | "right", kind: string, edge: GraphEdge): number => {
-			const own = ribbons.find((r) => r.box === id && r.side === side && r.kind === kind);
+			const dir = edge.from === id ? "out" : "in";
+			const own = ribbons.find((r) => r.box === id && r.side === side && r.kind === kind && r.dir === dir);
 			return own ? own.y : portY(id, side, edge);
 		};
 		// One trunk per kind, each on its own x: the first stands 20 px off the box's

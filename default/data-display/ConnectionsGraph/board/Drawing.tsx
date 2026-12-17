@@ -70,20 +70,26 @@ export const ALL_KINDS = "all";
 // How one wire looks right now: not drawn at all, the calm hairline, or lit.
 // Every tree is on the canvas at rest in the calm hairline; the reader lights ONE
 // kind by pointing at its chip, its pill or one of its wires, and the rest stay
-// calm behind it. A REFUSED pair is never a wire of its own: its instances are
-// the `✕` count on the centre's pill.
+// calm behind it. In a WEB (no centre) a refused pair is never a wire of its
+// own: its instances are the `✕` count on the centre's pill. A TREE is different
+// — it answers "where does this box's relation go", so EVERY branch of a kind is
+// a wire, a refused pair too (dashed, in the refusal ink): a box the relation
+// reaches with no wire to it is an empty piece that leads nowhere, and a trunk
+// stretched to a branch nobody draws ends in mid-air.
 type Look = "skip" | "calm" | "active";
 
 // The same question for a TRUNK: it is one kind's whole reach, so it keeps that
-// kind's answer (lit when the kind is lit, gone otherwise).
+// kind's answer (lit when the kind is lit, gone otherwise). A tree draws every
+// trunk, a trunk of only refusals included: its branches are wires.
 const lookOfKind = (
 	kind: string,
 	broken: boolean,
 	hover: GraphEdge | null,
 	hoverRibbon: BoxPill | null,
 	focusKind: string | null | undefined,
+	tree: boolean,
 ): Look => {
-	if (broken) return "skip";
+	if (broken && !tree) return "skip";
 	if (focusKind && focusKind !== ALL_KINDS) return kind === focusKind ? "active" : "calm";
 	if (hoverRibbon) return hoverRibbon.kind === kind ? "active" : "calm";
 	if (hover) return ofKind(hover, kind) ? "active" : "calm";
@@ -95,9 +101,9 @@ const lookOf = (
 	hover: GraphEdge | null,
 	hoverRibbon: BoxPill | null,
 	focusKind: string | null | undefined,
+	tree: boolean,
 ): Look => {
-	const broken = edge.broken === true;
-	if (broken) return "skip";
+	if (edge.broken === true && !tree) return "skip";
 	if (focusKind && focusKind !== ALL_KINDS) return ofKind(edge, focusKind) ? "active" : "calm";
 	if (hoverRibbon) {
 		if (edge.kind !== hoverRibbon.kind) return "calm";
@@ -132,6 +138,9 @@ const Drawing = ({ scene }: { scene: DrawingScene }): ReactElement => {
 		setPlacesFor,
 		renderNodeExtra,
 	} = scene;
+	// Trunks on the canvas mean a TREE (a centre's trunks and branches); a web
+	// has none, and its links are routed arrows.
+	const tree = trunks.length > 0;
 	const svgHeight = `${Math.max(growOnWide ? height * 2 : height, 260)}px`;
 	return (
 		<GraphSvg
@@ -148,7 +157,7 @@ const Drawing = ({ scene }: { scene: DrawingScene }): ReactElement => {
 			<ArrowDefs colors={vertices.colors} broken={vertices.broken} />
 			<g transform={`translate(${PAD.x},${PAD.y})`}>
 				{trunks.map((t) => {
-					const look = lookOfKind(t.kind, !t.solid, hover, hoverRibbon, focusKind);
+					const look = lookOfKind(t.kind, !t.solid, hover, hoverRibbon, focusKind, tree);
 					if (look === "skip") return null;
 					return (
 						<TrunkLine
@@ -162,7 +171,7 @@ const Drawing = ({ scene }: { scene: DrawingScene }): ReactElement => {
 					);
 				})}
 				{links.map((link, i) => {
-					const look = lookOf(link.edge, hover, hoverRibbon, focusKind);
+					const look = lookOf(link.edge, hover, hoverRibbon, focusKind, tree);
 					if (look === "skip") return null;
 					return (
 						<Edge

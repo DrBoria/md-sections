@@ -113,6 +113,9 @@ export type Link = {
 	path: string;
 	/** The pair runs INTO the central box: its arrowhead is on the trunk's base. */
 	inward?: boolean;
+	/** The pair runs BOTH ways (centre → target AND target → centre): ONE wire, with
+	 *  a head at each end — never two parallel lines. It carries the larger count. */
+	both?: true;
 };
 
 /** One member of a ribbon: an arrow of the ribbon's kind, its other end, and the

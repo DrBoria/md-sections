@@ -39,6 +39,11 @@ const Edge = ({ link, colorOf, brokenColor, active, onHover, onHoverKind }: Edge
 	const broken = edge.broken === true;
 	const color = broken ? brokenColor : colorOf(edge.kind);
 	const stroke = strokeOf(broken, active);
+	// A forbidden pair wears a cross at its target end, never an arrowhead; every
+	// other pair — observed or declared-only — wears its kind's arrowhead.
+	const end = broken
+		? `cg-cross-broken${active ? "" : "-dim"}`
+		: `cg-arrow-${edge.kind}${active ? "" : "-dim"}`;
 	const enter = (): void => {
 		onHover(edge);
 		onHoverKind?.(edge.kind);
@@ -54,6 +59,11 @@ const Edge = ({ link, colorOf, brokenColor, active, onHover, onHoverKind }: Edge
 			onMouseEnter={enter}
 			onMouseLeave={leave}
 		>
+			{/* ONE mark per branch end. A pair that runs into the centre keeps its head
+			    on the trunk's base (the stub below), so its branch wears none here; a
+			    pair that runs BOTH ways is one wire with a mark at each end — the base
+			    and the target — so its branch wears the target's. A forbidden pair's
+			    mark is a cross in the refusal ink; its long dash stays. */}
 			<path
 				d={path}
 				fill="none"
@@ -61,7 +71,7 @@ const Edge = ({ link, colorOf, brokenColor, active, onHover, onHoverKind }: Edge
 				strokeWidth={stroke.width}
 				strokeOpacity={stroke.opacity}
 				strokeDasharray={dashOf(broken, edge.muted === true)}
-				markerEnd={link.inward ? undefined : `url(#cg-arrow-${broken ? "broken" : edge.kind}${active ? "" : "-dim"})`}
+				markerEnd={link.inward && !link.both ? undefined : `url(#${end})`}
 			/>
 			{/* A 1 px hairline is impossible to hit: the transparent 14 px path above it takes the pointer. */}
 			<path d={path} fill="none" stroke="transparent" strokeWidth={14} pointerEvents="stroke" />
@@ -70,7 +80,9 @@ const Edge = ({ link, colorOf, brokenColor, active, onHover, onHoverKind }: Edge
 };
 
 // One trunk: the kind's single vertical line off the centre's port. A pair that
-// runs INTO the centre puts its arrowhead at the trunk's base, on that port.
+// runs INTO the centre — one way or both — puts its head at the trunk's
+// base, on that port: ONE head for them all, and a branch never repeats it.
+// A trunk of only refusals wears the refusal ink and its stub's head is a cross.
 const TrunkLine = ({
 	trunk,
 	colorOf,
@@ -90,9 +102,12 @@ const TrunkLine = ({
 	const color = broken ? brokenColor : colorOf(trunk.kind);
 	const stroke = strokeOf(broken, active);
 	const dash = trunk.dotted ? "3 3" : undefined;
-	// The stub starts ON the box's edge: only a pair running INTO the centre wears
-	// an arrowhead there, and it points into the box — never up into the void.
-	const head = trunk.inward ? `url(#cg-arrow-${broken ? "broken" : trunk.kind}${active ? "" : "-dim"})` : undefined;
+	// The stub starts ON the box's edge: only a pair running INTO the centre wears a
+	// head there, and it points into the box — never up into the void. A forbidden
+	// pair's head is the cross, in the refusal ink; every other kind's is an arrowhead.
+	const head = !trunk.inward
+		? undefined
+		: `url(#${broken ? "cg-cross-broken" : `cg-arrow-${trunk.kind}`}${active ? "" : "-dim"})`;
 	return (
 		<g
 			data-trunk={`${trunk.box}|${trunk.side}|${trunk.kind}`}
@@ -124,7 +139,8 @@ const TrunkLine = ({
 };
 
 // One arrowhead marker: the kind's colour, faded when its wire rests in the
-// calm hairline so the head never outshouts its own line.
+// calm hairline so the head never outshouts its own line. Its tip sits at the
+// line's end (`refX` 9 of the 10-wide box).
 const Marker = ({ id, color, dim }: { id: string; color: string; dim: boolean }): ReactElement => (
 	<marker
 		id={id}
@@ -139,10 +155,36 @@ const Marker = ({ id, color, dim }: { id: string; color: string; dim: boolean })
 	</marker>
 );
 
-// The arrowhead markers: one per kind colour — lit and calm — plus the broken one.
+// One cross marker («×», two crossing strokes): the END MARK of a forbidden
+// pair, worn in place of the arrowhead. Same box as the arrowhead and its
+// centre (`refX` 5) so it straddles the line's end where the tip sat before.
+const Cross = ({ id, color, dim }: { id: string; color: string; dim: boolean }): ReactElement => (
+	<marker
+		id={id}
+		viewBox="0 0 10 10"
+		refX="5"
+		refY="5"
+		markerWidth="7"
+		markerHeight="7"
+		orient="auto-start-reverse"
+	>
+		<path
+			d="M 2 2 L 8 8 M 8 2 L 2 8"
+			fill="none"
+			stroke={color}
+			strokeWidth="2"
+			strokeOpacity={dim ? 0.35 : 1}
+		/>
+	</marker>
+);
+
+// The head markers. One per kind colour — lit and calm — as ARROWHEADS: a pair
+// the code shows or the architecture only declares wears one. The refusal ink is
+// strictly red, and a forbidden pair wears CROSSES instead, lit and calm alike.
 const ArrowDefs = ({ colors, broken }: { colors: Readonly<Record<string, string>>; broken: string }): ReactElement => (
 	<defs>
-		<Marker id="cg-arrow-broken" color={broken} dim={false} />
+		<Cross id="cg-cross-broken" color={broken} dim={false} />
+		<Cross id="cg-cross-broken-dim" color={broken} dim />
 		{Object.entries(colors).map(([kind, color]) => (
 			<Marker key={kind} id={`cg-arrow-${kind}`} color={color} dim={false} />
 		))}

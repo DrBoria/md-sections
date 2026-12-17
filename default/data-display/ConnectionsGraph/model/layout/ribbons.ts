@@ -23,9 +23,6 @@ type End = { box: string; side: Ribbon["side"]; dir: Ribbon["dir"]; other: strin
 /** The key of one box side's ribbon stack. */
 const cellKeyOf = (box: string, side: string): string => `${box}|${side}`;
 
-/** The key of one ribbon — also the key of its lane. */
-const ribbonKeyOf = (box: string, side: string, kind: string): string => `${box}|${side}|${kind}`;
-
 // The two ends of one routed arrow: it leaves one side of its source and enters
 // one side of its target, and `forward` says which sides those are.
 const endsOf = (p: Plan): End[] => {
@@ -91,7 +88,10 @@ export const placeRibbons = (
 	cells: Map<string, Ribbon[]>,
 	positions: Map<string, Box>,
 ): { ribbons: Ribbon[]; portY: (id: string, side: string, edge: GraphEdge) => number } => {
+	// Keyed with the ribbon's direction too: one side of a box can hold an out- and
+	// an in-ribbon of the same kind, and they are two wires with two ports.
 	const byKey = new Map<string, Ribbon>();
+	const atKey = (box: string, side: string, kind: string, dir: "out" | "in"): string => `${box}|${side}|${kind}|${dir}`;
 	const ribbons: Ribbon[] = [];
 	for (const [key, list] of cells) {
 		const [id = "", side = ""] = key.split("|");
@@ -102,6 +102,10 @@ export const placeRibbons = (
 		const gap = list.length > 1 ? Math.min(GAP, avail / (list.length - 1)) : GAP;
 		const room = Math.max(avail - (list.length - 1) * gap, 0);
 		const step = members > list.length ? Math.min(STEP, room / (members - list.length)) : 0;
+		// Two ribbons of ONE kind (out and in) must never sit closer together than two
+		// arrows of one ribbon: a kind that both leaves and enters the box reads as a
+		// pair of wires, not as one wire printed twice.
+		const kindGap = Math.max(gap, step);
 		const total = (list.length - 1) * gap + step * (members - list.length);
 		let cursor = box.y + box.h / 2 - total / 2;
 		for (const r of list) {
@@ -112,13 +116,15 @@ export const placeRibbons = (
 				s.y = cursor + i * step;
 			});
 			r.y = cursor + span / 2;
-			cursor += span + gap;
-			byKey.set(ribbonKeyOf(id, side, r.kind), r);
+			const next = list[list.indexOf(r) + 1];
+			cursor += span + (next && next.kind === r.kind ? kindGap : gap);
+			byKey.set(atKey(id, side, r.kind, r.dir), r);
 			ribbons.push(r);
 		}
 	}
 	const portY = (id: string, side: string, edge: GraphEdge): number => {
-		const seat = byKey.get(ribbonKeyOf(id, side, edge.kind))?.seats.find((s) => s.edge === edge);
+		const key = atKey(id, side, edge.kind, edge.from === id ? "out" : "in");
+		const seat = byKey.get(key)?.seats.find((s) => s.edge === edge);
 		if (seat) return seat.y;
 		const box = positions.get(id) ?? { x: 0, y: 0, w: 0, h: 0 };
 		return box.y + box.h / 2;

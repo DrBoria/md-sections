@@ -8,6 +8,13 @@
 // port (the same y `ribbons.ts` placed for it), so a kind's wire is exactly the
 // wire its pill sits on. Branch direction is the pair's direction: an arrow
 // pointing INTO the centre puts its head at the trunk's base, on the centre port.
+//
+// ONE BRANCH PER (side, kind, target), whatever the directions: a kind that runs
+// both ways between the centre and one box is ONE wire with a head at each end
+// (`both`), carrying the direction with the larger count — not two parallel lines
+// a few pixels apart. And every branch of the kind is a wire, a refused pair too:
+// a box the relation reaches with no wire to it is an empty piece that leads
+// nowhere, and a trunk stretched to a branch nobody draws ends in mid-air.
 
 import type { Plan } from "./routing";
 import type { Box, GraphEdge, Link, Point } from "./types";
@@ -34,7 +41,7 @@ export interface Trunk {
 	stub: string;
 	/** Some branch points INTO the centre: its arrowhead sits on the centre port. */
 	inward: boolean;
-	/** At least one branch is not a refusal (a refusal is a number, not a wire). */
+	/** At least one branch is not a refusal (a trunk of only refusals wears the refusal ink). */
 	solid: boolean;
 	/** Every drawn branch is declared-only: the trunk is dotted like them. */
 	dotted: boolean;
@@ -44,6 +51,9 @@ export type Branch = Link & {
 	/** This pair runs target → centre: its arrowhead is on the trunk's base. */
 	inward: boolean;
 };
+
+/** The identity of one pair: the side, the kind and the box at the other end. */
+const pairKeyOf = (side: "left" | "right", kind: string, other: string): string => `${side}|${kind}|${other}`;
 
 type Ctx = {
 	centre: string;
@@ -69,9 +79,17 @@ export const treeOf = (plans: readonly Plan[], ctx: Ctx): { trunks: Trunk[]; bra
 	const cb = positions.get(centre);
 	if (!cb) return { trunks: [], branches: [] };
 	const groups = new Map<string, { side: "left" | "right"; kind: string; branches: Branch[] }>();
+	// The x of the FIRST edge seen for one (side, kind). The key carries no
+	// direction: a kind's `out` ribbon and its `in` ribbon share one trunk, and the
+	// trunk and every branch of that kind leave from this one x.
+	const laneOfKind = new Map<string, number>();
+	// One branch per (side, kind, target): the second direction of a pair finds
+	// the first one here.
+	const byPair = new Map<string, Branch>();
 	for (const p of plans) {
 		const edge = p.edge;
 		const other = edge.from === centre ? edge.to : edge.to === centre ? edge.from : null;
+		// A self-loop is a badge on the box: it is neither a trunk nor a branch.
 		if (other === null || other === centre) continue;
 		const ob = positions.get(other);
 		if (!ob) continue;
@@ -80,25 +98,57 @@ export const treeOf = (plans: readonly Plan[], ctx: Ctx): { trunks: Trunk[]; bra
 		const y = ctx.portY(other, facing, edge);
 		const x = ctx.laneX(centre, side, edge.kind, edge);
 		const tx = side === "right" ? ob.x : ob.x + ob.w;
+		const key = `${side}|${edge.kind}`;
+		const twin = byPair.get(pairKeyOf(side, edge.kind, other));
+		if (twin) {
+			// The other direction of the same pair: the branch is marked both ways and
+			// carries the larger count — on that direction's own port of the other box.
+			twin.both = true;
+			twin.inward = true;
+			if ((edge.count ?? 1) > (twin.edge.count ?? 1)) {
+				twin.edge = edge;
+				twin.points = [
+					[x, y],
+					[tx, y],
+				];
+				twin.path = path(twin.points);
+			}
+			continue;
+		}
 		const points: Point[] = [
 			[x, y],
 			[tx, y],
 		];
 		const branch: Branch = { edge, kind: side, points, path: path(points), inward: edge.to === centre };
-		const key = `${side}|${edge.kind}`;
+		byPair.set(pairKeyOf(side, edge.kind, other), branch);
+		// Only the first edge seen for a (side, kind) fixes its x.
+		if (!laneOfKind.has(key)) laneOfKind.set(key, x);
 		const group = groups.get(key) ?? { side, kind: edge.kind, branches: [] };
 		groups.set(key, group);
 		group.branches.push(branch);
 	}
 	const trunks: Trunk[] = [];
 	const branches: Branch[] = [];
-	for (const group of groups.values()) {
+	// The trunk is built after its branches, so it is a branch's x that gives way:
+	// every branch is rebuilt from the trunk's x here, the y it was given stays.
+	for (const [key, group] of groups.entries()) {
 		const { side, kind } = group;
 		const port = ctx.portOfKind(centre, side, kind, group.branches[0].edge);
 		// The trunk's port is ON the box: a stub leaves the edge at the port and the
 		// vertical run starts there — a line never begins in mid-air above a box.
 		const baseY = Math.min(Math.max(port, cb.y + 8), cb.y + cb.h - 8);
-		const x = group.branches[0].points[0][0];
+		const x = laneOfKind.get(key) ?? group.branches[0].points[0][0];
+		// Every branch leaves from the TRUNK's x. Each one got the x its own lane
+		// handed its own edge, and a lane may give the kind's second ribbon (the `in`
+		// one) another x than the first: such a branch started from a vertical the
+		// trunk never ran on.
+		for (const b of group.branches) {
+			b.points = [
+				[x, b.points[0][1]],
+				[b.points[1][0], b.points[0][1]],
+			];
+			b.path = path(b.points);
+		}
 		const edgeX = side === "right" ? cb.x + cb.w : cb.x;
 		const ys = group.branches.map((b) => b.points[0][1]);
 		const topY = Math.min(baseY, ...ys);
