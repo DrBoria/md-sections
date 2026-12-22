@@ -1,12 +1,11 @@
 import type { Box, RowId } from "@md-code/sections/default/data-display/CodeDiff/rows/types";
-import type { PlateauBox } from "./waist";
 
 /**
  * ── RIBBON ─────────────────────────────────────────────────────────────────
  *
  * A Ribbon is ONE logical entity: a chain that ties rows across columns. It is
- * indivisible — hovering any piece (a word, a row, a connector, a caption) lights
- * the WHOLE chain at ONE uniform intensity. Its ends and text anchors are fields
+ * indivisible — hovering any piece (a word, a row, a connector) lights the
+ * WHOLE chain at ONE uniform intensity. Its ends and text anchors are fields
  * of the Ribbon itself, not separate public entities.
  */
 
@@ -74,8 +73,9 @@ export interface RibbonSpan {
 }
 
 /** A lane's natural vertical facts, INDEPENDENT of any allocation: where its
- *  plateau wants to sit (`center`), the span its two ends cover, and how thick
- *  its band is (a label needs room, a red lane is thin, a gap stub hairline). */
+ *  band wants to sit (`center`), the span its two ends cover, and how thick
+ *  its band is (a labelled lane is wide, a red lane thin, a gap stub a
+ *  hairline). */
 export interface RibbonNatural {
 	/** The plateau's natural centre: the gap Y for a gap-ended lane, else the
 	 *  midpoint of its outer ends. */
@@ -95,33 +95,17 @@ export interface RibbonNatural {
 	readonly spans: readonly RibbonSpan[];
 }
 
-/** A caption: its anchor, the corridor it must stay inside, and the fitted
- *  text. `title` carries the full label when `text` is truncated. */
-export interface RibbonCaption {
-	readonly x: number;
-	readonly y: number;
-	readonly maxWidth: number;
-	readonly text: string;
-	readonly title?: string;
-}
-
 /** A measured ribbon: ONE entity. Its path is a single unbroken strip that
  *  covers its rows and the corridor between them — there are no separate
- *  "bands" or "ends": the ribbon itself is the whole highlight. */
+ *  "bands" or "ends": the ribbon itself is the whole highlight. The ribbon is
+ *  only its strip: no text is drawn on it. */
 export interface MeasuredRibbon extends Pick<Ribbon, "id"> {
 	readonly tone: string;
 	readonly label: string | null;
 	readonly connectors: readonly RibbonConnector[];
-	readonly caption: RibbonCaption | null;
 	readonly box: Box | null;
-	/** The full corridor sweep (waist + approaches), null when unmeasured. */
+	/** The full corridor sweep, null when unmeasured. */
 	readonly swept: RibbonSwept | null;
-	/** The flat band of a two-column connector, null for N-end connectors (3+
-	 *  columns) and for a zero-size plateau. The BLOCK paints it ONCE. */
-	readonly plateau: PlateauBox | null;
-	/** The unit's SLEEVES — the approaches and row coverage WITHOUT the flat
-	 *  band. Null when there is no plateau (then the full path is painted). */
-	readonly sleeves: string | null;
 	/** The lane's natural vertical facts, before any slot is allocated. */
 	readonly natural: RibbonNatural;
 }

@@ -7,13 +7,11 @@ import type { Ribbon } from "@md-code/sections/default/data-display/CodeDiff/rib
 import type { Box } from "@md-code/sections/default/data-display/CodeDiff/rows/types";
 import type { AnchorLookup } from "@md-code/sections/default/data-display/CodeDiff/surface/types";
 
-// ONE LANE, ONE SLOT: lanes whose rows coincide must not print their plateaus
-// (and captions) on the same line. The position hook packs the waist into a
-// bounded slot; both ends stay on their rows and the caption rides the plateau.
+// ONE LANE, ONE SLOT: lanes whose rows coincide get disjoint slot bands. The
+// position hook packs the lanes into a bounded slot; both ends stay on their
+// rows and the strip itself is drawn along them.
 
 const ROW = 18;
-/** Descent below a caption's baseline in its 14px glyph band. */
-const CAPTION_DESCENT = 3;
 const box = (top: number, left = 0, right = 100): Box => ({ top, bottom: top + ROW - 2, left, right });
 
 const columns: RibbonColumnBox[] = [
@@ -64,13 +62,8 @@ describe("positionRibbons (slot allocation)", () => {
 		}
 	});
 
-	it("captions ride the plateau — no two captions share a line", () => {
-		const ys = placed.map((p) => p.shape.caption!.y);
-		for (let i = 0; i < ys.length; i += 1) {
-			for (let j = i + 1; j < ys.length; j += 1) {
-				expect(Math.abs(ys[i]! - ys[j]!)).toBeGreaterThanOrEqual(12);
-			}
-		}
+	it("every lane keeps its natural thickness inside its own slot", () => {
+		for (const p of placed) expect(p.slot.bottom - p.slot.top).toBeCloseTo(16, 6);
 	});
 
 	it("the ribbon's row coverage stays at the measured rows", () => {
@@ -151,9 +144,9 @@ describe("(a) 6 lanes on the same two rows get 6 disjoint, bounded slots", () =>
 		}
 	});
 
-	it("all slots stay within [rowTop, rowBottom + rowHeight] (no staircase, no dive)", () => {
+	it("all slots stay within [rowTop − rowHeight, rowBottom + rowHeight] (no staircase, no dive)", () => {
 		for (const p of placed) {
-			expect(p.slot.top).toBeGreaterThanOrEqual(spanTop);
+			expect(p.slot.top).toBeGreaterThanOrEqual(spanTop - ROW);
 			expect(p.slot.bottom).toBeLessThanOrEqual(spanBottom + ROW);
 		}
 		const maxBottom = Math.max(...placed.map((p) => p.slot.bottom));
@@ -217,21 +210,19 @@ describe("(c) a crowded corridor fits inside the band — never displaces lanes 
 		}
 	});
 
-	it("the caption budget counts BOTH gap futures: every floor fits, so no caption is dropped", () => {
-		// 10 labeled lanes × a 14px readable floor = 140px, which fits the 142px
-		// band once the 2px gaps close. Counting only the GAPPED budget would
-		// degrade one caption for a gap the band cannot afford.
-		const captioned = placed.filter((p) => p.shape.caption !== null);
-		expect(captioned.length).toBe(placed.length);
-		for (const p of captioned) {
-			const thickness = p.slot.bottom - p.slot.top;
-			expect(thickness).toBeGreaterThanOrEqual(14);
-			expect(thickness).toBeLessThanOrEqual(16);
+	it("the stack closes its gaps and every lane keeps its natural thickness inside the band", () => {
+		// 10 labeled lanes × 14px = 140px, which fits the 142px band once the
+		// 2px gaps close.
+		expect(placed.length).toBe(10);
+		for (const p of placed) {
+			expect(p.slot.bottom - p.slot.top).toBeCloseTo(14, 6);
+			expect(p.slot.top).toBeGreaterThanOrEqual(spanTop - headroom);
+			expect(p.slot.bottom).toBeLessThanOrEqual(spanBottom + headroom);
 		}
 	});
 });
 
-describe("(d) the plateau spans the middle 60% of the corridor", () => {
+describe("(d) the strip's straight run spans the middle of the corridor", () => {
 	const labelled: Ribbon = {
 		id: "mid",
 		label: "mid",
@@ -259,10 +250,10 @@ describe("(d) the plateau spans the middle 60% of the corridor", () => {
 });
 
 describe("(e) a crowded corridor near the board top never escapes above/below the rows", () => {
-	// A caption lane (thickness 16) centred on the FIRST row (top 0, height 14)
-	// has a natural top of 6 - 8 = -2: it starts ABOVE the first row. Symmetric
-	// headroom would make that worse. The board bounds must HARD-CLAMP the span
-	// so no slot's top dips below the first row and none dips below the last.
+	// A labelled lane (thickness 14 at rowHeight 14) centred on the FIRST row
+	// (top 0, height 12) has a natural top of 6 - 7 = -1: it starts ABOVE the
+	// first row. The board bounds must HARD-CLAMP the span so no slot's top dips
+	// below the first row and none dips below the last.
 	const SMALL_ROW = 14;
 	const boardBox = (top: number, column: string): Box => ({
 		top,
@@ -314,8 +305,7 @@ describe("(e) a crowded corridor near the board top never escapes above/below th
 describe("(f) the band NEVER grows: 12 labeled lanes, 148px of rows → one fit law", () => {
 	// W1a — the band is the REAL ROWS. Growth below the last row created a
 	// phantom scroll range that detached ribbons from their rows. Now the ONE
-	// fit law shrinks slots (readable floor kept) or degrades the overflow to
-	// thin unlabeled lanes — the same data-driven mechanism as every tab.
+	// fit law shrinks every slot proportionally — nothing leaves the band.
 	const BROW = 14;
 	const TOP = 360;
 	const BOTTOM = 508;
@@ -361,10 +351,9 @@ describe("(f) the band NEVER grows: 12 labeled lanes, 148px of rows → one fit 
 		}
 	});
 
-	it("every CAPTIONED slot keeps the 14px glyph floor (readable, never thin)", () => {
-		for (const p of placed) {
-			if (p.shape.caption !== null) expect(p.slot.bottom - p.slot.top).toBeGreaterThanOrEqual(14);
-		}
+	it("the one fit law shrinks every slot proportionally to fill the band", () => {
+		// 12 labeled lanes × 14px = 168px over a 98px band → every slot is 98/12px.
+		for (const p of placed) expect(p.slot.bottom - p.slot.top).toBeCloseTo(98 / 12, 4);
 	});
 
 	it("the stack fits the REAL rows: nothing above the first row, nothing below the last", () => {
@@ -374,20 +363,19 @@ describe("(f) the band NEVER grows: 12 labeled lanes, 148px of rows → one fit 
 		expect(Math.max(...bottoms)).toBeLessThanOrEqual(BOTTOM);
 	});
 
-	it("overflow degrades BY DATA to thin unlabeled lanes (the one fit law)", () => {
-		// 12 labeled lanes cannot all keep a 14px caption inside 148px of rows:
-		// the first k in hug order stay readable, the rest become thin ribbons.
-		const captioned = placed.filter((p) => p.shape.caption !== null);
-		expect(captioned.length).toBeGreaterThan(0);
-		expect(captioned.length).toBeLessThan(placed.length);
-		for (const p of placed) if (p.shape.caption === null) expect(p.slot.bottom - p.slot.top).toBeLessThan(14);
+	it("the one fit law shrinks every lane proportionally, none dropped", () => {
+		// 12 labeled lanes cannot all keep their 14px thickness inside the band:
+		// every lane is shrunk by the same ratio — nothing is displaced off-board.
+		expect(placed.length).toBe(ribbons.length);
+		for (const p of placed) expect(p.slot.bottom - p.slot.top).toBeGreaterThan(0);
+		const total = placed.reduce((sum, p) => sum + (p.slot.bottom - p.slot.top), 0);
+		expect(total).toBeLessThanOrEqual(98 + 1e-6);
 	});
 });
 
-describe("(g) a crowded corridor keeps captions READABLE inside the real rows (band never grows)", () => {
-	// W1a — the band is the rows' own extent. The first k labeled lanes in hug
-	// order keep a readable 14px caption slot; the overflow degrades to thin
-	// unlabeled ribbons. No slot ever leaves [bounds.top, bounds.bottom].
+describe("(g) a crowded corridor stays inside the real rows (band never grows)", () => {
+	// W1a — the band is the rows' own extent. The one fit law shrinks every
+	// slot proportionally. No slot ever leaves [bounds.top, bounds.bottom].
 	const BROW = 14;
 	const BOTTOM = 148;
 	const bounds = { top: 0, bottom: BOTTOM };
@@ -424,18 +412,15 @@ describe("(g) a crowded corridor keeps captions READABLE inside the real rows (b
 	const natural = ribbons.map((ribbon) => ({ ribbon, shape: cMeasure(ribbon, 0)! }));
 	const placed = positionRibbons(natural, cMeasure, BROW, bounds, () => []);
 
-	it("keeps at least one readable caption; overflow degrades to thin lanes", () => {
-		const captioned = placed.filter((p) => p.shape.caption !== null);
-		expect(captioned.length).toBeGreaterThan(0);
-		expect(captioned.length).toBeLessThan(placed.length);
+	it("keeps all twelve lanes, each shrunk proportionally to fit the band", () => {
+		expect(placed.length).toBe(ribbons.length);
+		for (const p of placed) expect(p.slot.bottom - p.slot.top).toBeGreaterThan(0);
 	});
 
-	it("painted captions are pairwise non-overlapping (|Δy| ≥ glyph height)", () => {
-		const ys = placed.filter((p) => p.shape.caption !== null).map((p) => p.shape.caption!.y);
-		for (let i = 0; i < ys.length; i += 1) {
-			for (let j = i + 1; j < ys.length; j += 1) {
-				expect(Math.abs(ys[i]! - ys[j]!)).toBeGreaterThanOrEqual(14);
-			}
+	it("slots are pairwise non-overlapping", () => {
+		const ordered = [...placed].sort((a, b) => a.slot.top - b.slot.top);
+		for (let i = 1; i < ordered.length; i += 1) {
+			expect(ordered[i]!.slot.top).toBeGreaterThanOrEqual(ordered[i - 1]!.slot.bottom - 1e-6);
 		}
 	});
 
@@ -448,9 +433,9 @@ describe("(g) a crowded corridor keeps captions READABLE inside the real rows (b
 });
 
 describe("(i) W1a-contain: 10 labeled lanes over 5 rows (90px band) stay inside the REAL rows", () => {
-	// The band is the rows' own extent and NEVER grows. The one fit law keeps
-	// the first k captions readable and degrades the rest; nothing paints above
-	// the first row or below the last, so no phantom scroll range can exist.
+	// The band is the rows' own extent and NEVER grows. The one fit law shrinks
+	// the slots proportionally; nothing paints above the first row or below the
+	// last, so no phantom scroll range can exist.
 	const BROW = 18;
 	const FIRST = 120;
 	const ROWS = 5;
@@ -489,33 +474,27 @@ describe("(i) W1a-contain: 10 labeled lanes over 5 rows (90px band) stay inside 
 	const natural = ribbons.map((ribbon) => ({ ribbon, shape: iMeasure(ribbon, 0)! }));
 	const placed = positionRibbons(natural, iMeasure, BROW, bounds, () => []);
 
-	it("every slot and painted caption rides inside the real rows", () => {
+	it("every slot rides inside the real rows", () => {
 		for (const p of placed) {
 			expect(p.slot.top).toBeGreaterThanOrEqual(FIRST);
 			expect(p.slot.bottom).toBeLessThanOrEqual(LAST_ROW_BOTTOM);
-			if (p.shape.caption !== null) {
-				expect(p.shape.caption.y).toBeGreaterThanOrEqual(FIRST);
-				expect(p.shape.caption.y + CAPTION_DESCENT).toBeLessThanOrEqual(LAST_ROW_BOTTOM);
-			}
 		}
 	});
 
 	it("the painted extent NEVER exceeds the last row (no phantom scroll range)", () => {
 		const extentBottom = Math.max(...placed.map((p) => p.slot.bottom));
 		expect(extentBottom).toBeLessThanOrEqual(LAST_ROW_BOTTOM);
-		const captioned = placed.filter((p) => p.shape.caption !== null);
-		expect(captioned.length).toBeGreaterThan(0);
-		for (const p of captioned) expect(p.slot.bottom - p.slot.top).toBeGreaterThanOrEqual(14);
+		for (const p of placed) expect(p.slot.bottom - p.slot.top).toBeGreaterThan(0);
 	});
 });
 
-describe("(h) a normal corridor keeps every labeled lane captioned (no regression)", () => {
+describe("(h) a normal corridor gives every labeled lane its natural thickness (no regression)", () => {
 	const ribbons = [lane("a"), lane("b"), lane("c")];
 	const natural = ribbons.map((ribbon) => ({ ribbon, shape: measure(ribbon, 0)! }));
 	const placed = positionRibbons(natural, measure, ROW, undefined, () => []);
 
-	it("every labeled lane still paints its caption", () => {
-		for (const p of placed) expect(p.shape.caption).not.toBeNull();
+	it("every labeled lane keeps its 16px natural thickness", () => {
+		for (const p of placed) expect(p.slot.bottom - p.slot.top).toBeCloseTo(16, 6);
 	});
 });
 
@@ -571,13 +550,14 @@ describe("(j) blocks of one wall with coinciding ranges divide the wall evenly",
 	});
 });
 
-describe("(k) the caption budget counts BOTH gap futures (a gap is a luxury, a caption is not)", () => {
+describe("(k) the packer closes the gap before shrinking and keeps it when the band has room", () => {
 	// Five labeled blocks of one wall: the left end sits on row "1" of column
 	// "0" and each right end on its own row 1..5 of column "1" at rowHeight 14,
 	// so the row span is 0..68 and the band would be span ± max(rowHeight,
-	// LABEL_THICKNESS) = −16..84. `bounds` clamps that: [0, 72] is exactly five
-	// 14px captions and MUST close the 2px gap (5 × 14 = 70 ≤ 72, 5 × 14 + 4 × 2
-	// = 78 > 72); [0, 84] keeps 5 × 14 + 4 × 2 = 78 ≤ 84, so the gap survives.
+	// LABEL_THICKNESS) = −16..84. `bounds` clamps that: [0, 72] gives a 72px
+	// band and MUST close the 2px gap (5 × 14 = 70 ≤ 72, 5 × 14 + 4 × 2 = 78 >
+	// 72) while keeping every lane at its 14px thickness; [0, 120] leaves the
+	// 84px band where 5 × 14 + 4 × 2 = 78 ≤ 84, so the gap survives.
 	const BROW = 14;
 	const FLOOR_CASE = { top: 0, bottom: 72 };
 	const ROOMY_CASE = { top: 0, bottom: 120 };
@@ -616,12 +596,11 @@ describe("(k) the caption budget counts BOTH gap futures (a gap is a luxury, a c
 	const placedIn = (bounds: { top: number; bottom: number }) =>
 		positionRibbons(natural, kMeasure, BROW, bounds, () => []);
 
-	it("5 labeled blocks in a 72px band keep ALL FIVE captions (gap closes, captions stay)", () => {
+	it("5 labeled blocks in a 72px band keep their 14px thickness (the gap closes)", () => {
 		const placed = placedIn(FLOOR_CASE);
 		expect(placed).toHaveLength(ribbons.length);
 		for (const p of placed) {
-			expect(p.shape.caption).not.toBeNull();
-			expect(p.slot.bottom - p.slot.top).toBeGreaterThanOrEqual(RIBBON.LabeledFloor);
+			expect(p.slot.bottom - p.slot.top).toBeCloseTo(14, 6);
 			expect(p.slot.top).toBeGreaterThanOrEqual(FLOOR_CASE.top);
 			expect(p.slot.bottom).toBeLessThanOrEqual(FLOOR_CASE.bottom);
 		}
@@ -635,7 +614,7 @@ describe("(k) the caption budget counts BOTH gap futures (a gap is a luxury, a c
 	it("with room to spare the gap stays", () => {
 		const placed = placedIn(ROOMY_CASE);
 		expect(placed).toHaveLength(ribbons.length);
-		for (const p of placed) expect(p.shape.caption).not.toBeNull();
+		for (const p of placed) expect(p.slot.bottom - p.slot.top).toBeCloseTo(14, 6);
 		const ordered = [...placed].sort((a, b) => a.slot.top - b.slot.top);
 		for (let i = 1; i < ordered.length; i += 1) {
 			expect(ordered[i]!.slot.top - ordered[i - 1]!.slot.bottom).toBeGreaterThanOrEqual(RIBBON.PackGap);

@@ -63,14 +63,17 @@ const notesOf = (decision: ReportDecision, statusOf: StatusOf): ScoreNote[] => {
 	return notes;
 };
 
-/** The payload's thresholds as the panel prints them: `label ≥ value`, in order. */
+/** The payload's threshold as the panel prints it: `threshold ≥ value`, and no
+ * row at all when the decision carries none. */
 const thresholdsOf = (decision: ReportDecision): ScorePanelProps["thresholds"] =>
-	Object.entries(decision.thresholds ?? {}).map(([label, value]) => ({ label, value }));
+	typeof decision.threshold === "number" && Number.isFinite(decision.threshold)
+		? [{ label: "threshold", value: decision.threshold }]
+		: [];
 
 /**
  * One finding's decision as the panel's props, or `null` when the run scored
  * none — the value, its caption, the parts behind it, the notes that explain it,
- * the thresholds it is read against and what to do about it.
+ * the threshold it is read against and what to do about it.
  */
 export const scorePanelOf = (finding: ReportFinding, statusOf: StatusOf): ScorePanelProps | null => {
 	const decision = finding.decision;

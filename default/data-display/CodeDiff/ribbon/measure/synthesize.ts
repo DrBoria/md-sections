@@ -1,13 +1,11 @@
 import type { Box } from "@md-code/sections/default/data-display/CodeDiff/rows/types";
 import type { MeasuredRibbon, RibbonNatural } from "@md-code/sections/default/data-display/CodeDiff/ribbon/types";
 import type { AnchorLookup } from "@md-code/sections/default/data-display/CodeDiff/surface/types";
-import { plateauOf, sleevePath } from "@md-code/sections/default/data-display/CodeDiff/ribbon/waist";
 import { RIBBON } from "@md-code/sections/default/data-display/CodeDiff/constants";
 import { round, thicknessOf, GAP_HALF } from "./constants";
-import { measureEnds, sweptOf } from "./boxes";
+import { corridorEdges, measureEnds, sweptOf } from "./boxes";
 import type { MeasuredEnd, PairContext, RibbonColumnBox } from "./boxes";
-import { captionOf } from "./captions";
-import { connectorsOf, pairOf } from "./connectors";
+import { connectorsOf } from "./connectors";
 import type { MeasureArgs } from "./connectors";
 /** The nearest column a lone end continues into (none when it is the only one). */
 const nearestColumn = (ownColumn: string, ownBox: Box, columns: readonly RibbonColumnBox[]): RibbonColumnBox | null => {
@@ -36,8 +34,8 @@ interface Synthesized {
 
 /**
  * Give a LONE end a synthetic thin second end at an inter-line gap on the
- * opposite column. It is data only: the normal waistPath then bends it exactly
- * like a two-ended ribbon, and sweptOf gives it a measurable box (so the slot
+ * opposite column. It is data only: the normal connector strip then bends to it
+ * exactly like any other end, and sweptOf gives it a measurable box (so the slot
  * allocator treats it like every other lane). The parenthesised gap metadata
  * (RibbonEnd.gap) is already measured above; this fallback only covers ribbons
  * that name a single end with no gap — it hugs the lone row's own inter-line gap.
@@ -110,10 +108,33 @@ const naturalOf = (ends: readonly MeasuredEnd[], thickness: number): RibbonNatur
 	return { center, top, bottom, thickness, hug, spans };
 };
 
+/** The corridor box of a ribbon: the allocated band of a two-end lane (the
+ *  slot the packer gave it) or the union of the first two end boxes for an
+ *  N-end lane. Null when fewer than two ends are measured. */
+const boxOf = (ends: readonly MeasuredEnd[], ctx: PairContext): Box | null => {
+	const first = ends[0];
+	const second = ends[1];
+	if (first?.box == null || second?.box == null) return null;
+	const edges = corridorEdges(first, second, ctx);
+	if (edges === null) return null;
+	const union: Box = {
+		top: Math.min(first.box.top, second.box.top),
+		bottom: Math.max(first.box.bottom, second.box.bottom),
+		left: round(edges.ax),
+		right: round(edges.bx),
+	};
+	if (ends.length !== 2) return union;
+	const half = round(ctx.thickness / 2);
+	const naturalCentre = ctx.center ?? (first.box.top + first.box.bottom + second.box.top + second.box.bottom) / 4;
+	const nodeY = ctx.plateau !== undefined ? round(ctx.plateau) : round(naturalCentre + ctx.shift);
+
+	return { top: round(nodeY - half), bottom: round(nodeY + half), left: union.left, right: union.right };
+};
+
 /**
  * Measure one ribbon. Returns null when NO end is on screen. Two or more ends
  * draw ONE unbroken strip across them; a single end gets a synthetic thin gap
- * end on the opposite column and is measured by the SAME waist pipeline.
+ * end on the opposite column and is measured by the SAME connector geometry.
  */
 export const measureRibbon = ({
 	ribbon,
@@ -147,23 +168,14 @@ export const measureRibbon = ({
 		center: natural.center,
 		...(plateau === undefined ? {} : { plateau }),
 	};
-	const { caption, box } = captionOf(ends, ctx, label);
-	// A TWO-COLUMN connector splits its path into the BLOCK's plateau and the
-	// unit's own sleeves; N-end connectors (3+ columns) keep the full path.
-	const pair =
-		ends.length === 2 && ends[0] !== undefined && ends[1] !== undefined ? pairOf(ends[0], ends[1], ctx) : null;
-	const band = pair === null ? null : plateauOf(pair.input, pair.waist);
-	const sleeves = pair === null || band === null ? null : sleevePath(pair.input, pair.waist, band);
+	const box = boxOf(ends, ctx);
 	return {
 		id: ribbon.id,
 		tone: ribbon.tone ?? "duplicate",
 		label,
 		connectors: connectorsOf(ends, ctx),
-		caption,
 		box,
 		swept: sweptOf(ends, box),
-		plateau: band,
-		sleeves,
 		natural,
 	};
 };

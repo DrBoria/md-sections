@@ -10,15 +10,14 @@ import type { Column } from "@md-code/sections/default/data-display/CodeDiff/col
 import type { Box } from "@md-code/sections/default/data-display/CodeDiff/rows/types";
 import type { AnchorLookup } from "@md-code/sections/default/data-display/CodeDiff/surface/types";
 import { hoverSourceOf } from "@md-code/sections/default/data-display/CodeDiff/board/hooks/pointer";
-import { codeBoard } from "@md-code/styles/themes";
 
 // ── ONE UNIT LIGHTS, OR THE WHOLE BLOCK ────────────────────────────────────
 //
-// THE LAW: a pointer on a row or a word lights ONE unit — its sleeves and its
-// twin — while its block keeps the standing paint. Only a pointer on a block's
-// BODY (`data-ribbon-members`) or CAPTION (`data-caption`) burns every member.
-// A hover on a sleeve is a unit hover; the source is read from the DOM, never
-// guessed from the id.
+// THE LAW: a pointer on a row or a word lights ONE unit — its full strip and its
+// twin — while its block keeps the standing paint. Only a pointer on a block
+// membership element (`data-ribbon-members`) burns every member. A hover on a
+// ribbon path is a unit hover; the source is read from the DOM, never guessed
+// from the id.
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const ROW = 18;
@@ -96,10 +95,9 @@ const committing = (hotRibbon: string | null, hotBlock: string | null): SVGSVGEl
 	const svg = document.createElementNS(SVG_NS, "svg");
 	commitScene({
 		svg,
-		layers: { hints: null, blocks: null, captions: null },
+		layers: { hints: null, blocks: null },
 		scene: sceneOf(ctx),
 		ctx,
-		theme: codeBoard,
 	});
 	return svg;
 };
@@ -120,9 +118,11 @@ describe("a unit hover lights ONLY that unit", () => {
 		expect(hotIds(svg)).toEqual([UNIT_HOVER_ID]);
 	});
 
-	it("burns the block body with the unit — the chain is whole, not a stub", () => {
-		expect(svg.querySelectorAll("[data-block-plateau]").length).toBe(1);
-		expect(paintAlphaOf(svg.querySelector("[data-block-plateau]"))).toBeCloseTo(HOT_ALPHA, 9);
+	it("burns the unit's WHOLE strip in the hot group — no body shape exists", () => {
+		expect(svg.querySelectorAll("[data-block-plateau]").length).toBe(0);
+		const hot = svg.querySelector(`[data-ribbon="${UNIT_HOVER_ID}"]`);
+		expect(paintAlphaOf(hot)).toBeCloseTo(HOT_ALPHA, 9);
+		expect(hot?.querySelectorAll("path").length).toBe(1);
 	});
 
 	it("splits exactly one unit into its own node", () => {
@@ -130,10 +130,10 @@ describe("a unit hover lights ONLY that unit", () => {
 		expect(svg.querySelector("[data-unit-hot]")?.getAttribute("data-block")).toBe(UNIT_HOVER_ID);
 	});
 
-	it("keeps the hot paint group to that ONE unit: its body and its sleeve", () => {
+	it("keeps the hot paint group to that ONE unit: its one full strip", () => {
 		const hot = [...svg.querySelectorAll("[data-paint]")].find((group) => alphaOf(group) === HOT_ALPHA);
 		expect(hot).toBeDefined();
-		expect(hot?.querySelectorAll("path").length).toBe(2);
+		expect(hot?.querySelectorAll("path").length).toBe(1);
 		expect(hot?.querySelectorAll("[data-ribbon]").length).toBe(1);
 	});
 
@@ -143,16 +143,18 @@ describe("a unit hover lights ONLY that unit", () => {
 	});
 });
 
-describe("a body/caption hover lights the WHOLE block", () => {
+describe("a block membership hover lights the WHOLE block", () => {
 	const svg = committing(BLOCK_HOVER_ID, BLOCK_HOVER_ID);
 
 	it("marks every member hot", () => {
 		expect(hotIds(svg)).toEqual(ribbons.map((ribbon) => ribbon.id));
 	});
 
-	it("puts the body in the hot paint group", () => {
-		expect(svg.querySelectorAll("[data-block-plateau]").length).toBe(1);
-		expect(paintAlphaOf(svg.querySelector("[data-block-plateau]"))).toBeCloseTo(HOT_ALPHA, 9);
+	it("puts every member's strip in the hot paint group, with no body shape", () => {
+		expect(svg.querySelectorAll("[data-block-plateau]").length).toBe(0);
+		for (const group of [...svg.querySelectorAll("[data-ribbon]")]) {
+			expect(paintAlphaOf(group)).toBeCloseTo(HOT_ALPHA, 9);
+		}
 	});
 
 	it("splits nothing out of a hot block", () => {
@@ -168,8 +170,11 @@ describe("no hover keeps the whole block standing", () => {
 		expect(hotIds(svg)).toEqual([]);
 	});
 
-	it("keeps the body in the standing paint group", () => {
-		expect(paintAlphaOf(svg.querySelector("[data-block-plateau]"))).toBeCloseTo(FILL_ALPHA, 9);
+	it("keeps every strip in the standing paint group", () => {
+		expect(svg.querySelectorAll("[data-block-plateau]").length).toBe(0);
+		for (const group of [...svg.querySelectorAll("[data-ribbon]")]) {
+			expect(paintAlphaOf(group)).toBeCloseTo(FILL_ALPHA, 9);
+		}
 	});
 
 	it("splits nothing into a unit node", () => {
@@ -180,16 +185,15 @@ describe("no hover keeps the whole block standing", () => {
 describe("hoverSourceOf reads the shape the pointer is on", () => {
 	const svg = committing(null, null);
 
-	it("names a block BODY as a block hover", () => {
-		const body = svg.querySelector("[data-block-plateau]");
-		expect(body).not.toBeNull();
-		expect(body === null ? null : hoverSourceOf(body)).toBe("block");
+	it("names a member-chain element as a block hover", () => {
+		const body = document.createElementNS(SVG_NS, "path");
+		body.setAttribute("data-ribbon-members", "u0 u1");
+		expect(hoverSourceOf(body)).toBe("block");
 	});
 
-	it("names a CAPTION as a block hover", () => {
-		const caption = svg.querySelector("[data-caption]");
-		expect(caption).not.toBeNull();
-		expect(caption === null ? null : hoverSourceOf(caption)).toBe("block");
+	it("paints no caption: the ribbon is only its strip", () => {
+		expect(svg.querySelector("[data-caption]")).toBeNull();
+		expect(svg.querySelectorAll("text").length).toBe(0);
 	});
 
 	it("names a sleeve as a unit hover", () => {

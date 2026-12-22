@@ -165,7 +165,6 @@ export const PairPanel = ({
 						message={finding.message}
 						decision={finding.decision}
 						modes={modes}
-						revealed
 						snapshotDeps={snapshotDeps}
 						tokenize={tokenize}
 						engine={engine}

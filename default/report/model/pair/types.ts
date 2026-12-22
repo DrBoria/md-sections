@@ -151,6 +151,11 @@ export interface ReportPairConnection {
 	connectionId?: string;
 	label?: string | null;
 	tone?: string;
+	/** The reason's two element names, read from the observation (§5.0). */
+	leftName?: string;
+	rightName?: string;
+	/** The observation's evidence when it differs from a plain match. */
+	x?: number;
 	ends: readonly ReportPairEnd[];
 	marks?: readonly ReportPairRange[];
 	segments?: readonly ReportPairSpan[];

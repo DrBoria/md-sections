@@ -1,59 +1,65 @@
 // ── THE BOARD MODEL ────────────────────────────────────────────────────────
 //
-// All the visual math is code-diff's: it aligns the two spans into rows
-// (`diffLines`) and resolves the model's semantic links into drawn lanes with
-// marks and twins (`resolveLanes`). This module only arranges the result into the
-// columns/items code-diff renders — it never computes a range or pairs a row.
+// The three-column board of one pair and one mode: code · criteria · code.
+// The two code columns list the aligned source rows, one item per real line,
+// in file order; the middle column lists the reasons the matcher compared.
+// Connections join a code line to its reason row and to the line on the other
+// side; the board measures the rows and draws every ribbon itself.
+//
+// No line is searched for a word: the code mark is the span the observation
+// carried (`from`/`to`), painted as-is.
 
-import { diffLines, resolveLanes } from "@md-code/sections/default/data-display/CodeDiff/model/index";
+import { diffLines } from "@md-code/sections/default/data-display/CodeDiff/model/index";
 import type {
 	LegacyColumn,
 	LegacyItem,
 	LineRow,
 	MemberLink,
 	Ribbon,
+	RibbonEnd,
+	RibbonTextAnchor,
 } from "@md-code/sections/default/data-display/CodeDiff/model/index";
-import { marksFor } from "@md-code/sections/default/report/model/pair/marks";
-import { flatten, spanOf, textOf } from "@md-code/sections/default/report/model/pair/text";
+import { reasonOf } from "@md-code/sections/default/report/model/lanes/words";
 import type { ReportPair } from "@md-code/sections/default/report/model/types";
 import type {
 	PairBoardView,
 	PairLanesContext,
 } from "@md-code/sections/default/report/PairBrowser/view";
+import { marksFor } from "./marks";
+import { flatten, spanOf, textOf } from "./text";
 
 /** One column of items: only the rows that carry a cell in this column. */
 const columnOf = (
 	rows: readonly LineRow[],
 	lanes: readonly Ribbon[],
-	index: number,
+	index: 0 | 1,
 	path: string | undefined,
 	parentLine: number | string | undefined,
 	blockParent: boolean,
 	corridor?: number,
 ): LegacyColumn => {
+	const id = String(index);
 	const items: LegacyItem[] = [];
 	for (const row of rows) {
-		const cell = row.cells[index];
+		const cell = row.cells?.[index];
 		if (!cell) continue;
-		const id = String(cell.no);
+		const line = String(cell.no);
 		items.push({
-			id,
-			plate: id,
+			id: line,
+			plate: line,
 			text: textOf(cell),
-			// `blockParent` marks the entity's declaration line. Only the domains that
-			// group a body use it; the others pass no option and their items carry no
-			// such field at all (the payload they hand over stays exactly as before).
-			...(blockParent ? { blockParent: parentLine != null && id === String(parentLine) } : {}),
-			marks: marksFor(lanes, String(index), id),
+			...(blockParent ? { blockParent: parentLine != null && line === String(parentLine) } : {}),
+			marks: marksFor(lanes, id, line),
 		});
 	}
 
 	return {
-		id: String(index),
-		mirrored: index >= 1,
+		id,
+		mirrored: index === 1,
+		ratio: 2,
 		path,
 		scrollX: "source",
-		scrollY: "source",
+		scrollY: "code",
 		...(corridor === undefined ? {} : { corridor }),
 		...(typeof parentLine === "number" ? { startLine: parentLine } : {}),
 		items,
@@ -74,12 +80,16 @@ export interface PairBoardOptions {
 	readonly blockParent?: boolean;
 }
 
+interface ReasonRow {
+	readonly id: string;
+	readonly text: string;
+	readonly indent?: number;
+}
+
 /**
- * Build everything code-diff needs for one pair and one selected signal:
- * the aligned rows, the resolved lanes (connections), and the two columns.
- *
- * Rows carry NO background tint: ribbons and word marks show the comparison, not
- * a wash.
+ * Build everything code-diff needs for one pair and one selected signal: the
+ * aligned code rows, the criteria reasons, and one lane per observation joining
+ * the left code line, its reason, and the right code line.
  */
 export const buildPairBoard = (
 	pair: ReportPair,
@@ -88,18 +98,109 @@ export const buildPairBoard = (
 ): PairBoard => {
 	const { rows } = diffLines(spanOf(pair.left), spanOf(pair.right));
 	const flat = flatten(rows);
-	const columns = ["0", "1"];
 	const links: readonly MemberLink[] = pair.links?.[signal] ?? [];
-	const lanes = resolveLanes(flat, columns, links);
-	const paths = pair.columns ?? [{}, {}];
 	const blockParent = context?.blockParent === true;
+	const corridor = context?.gutter ?? 220;
+
+	const reasons: ReasonRow[] = [];
+	const connections: Ribbon[] = [];
+	const used = new Set<string>();
+	links.forEach((link, order) => {
+		const left = link.left;
+		const right = link.right;
+		const base = link.connectionId !== "" ? link.connectionId : `row:${String(order)}`;
+		let id = base;
+		let copy = 2;
+		while (used.has(id)) {
+			id = `${base}#${String(copy)}`;
+			copy += 1;
+		}
+		used.add(id);
+
+		const state = link.tone === "differs" || link.tone === "diff" ? "mismatch" : "match";
+		reasons.push({
+			id,
+			text: reasonOf(link.leftName ?? "", link.rightName ?? "", state, link.x),
+			...(link.indent === undefined || link.indent === 0 ? {} : { indent: link.indent }),
+		});
+
+		const leftColumn = link.leftColumn ?? "0";
+		const rightColumn = link.rightColumn ?? "1";
+		const ends: RibbonEnd[] = [];
+		const anchors: RibbonTextAnchor[] = [];
+		const leftAnchor =
+			left?.line !== undefined && left.from != null && left.to != null
+				? { column: leftColumn, line: String(left.line), from: left.from, to: left.to }
+				: null;
+		const rightAnchor =
+			right?.line !== undefined && right.from != null && right.to != null
+				? { column: rightColumn, line: String(right.line), from: right.from, to: right.to }
+				: null;
+
+		if (left !== null && left.line !== undefined) {
+			ends.push({ column: leftColumn, rows: [String(left.line)] });
+		}
+		ends.push({ column: "2", rows: [id] });
+		if (right !== null && right.line !== undefined) {
+			ends.push({ column: rightColumn, rows: [String(right.line)] });
+		}
+		if (leftAnchor !== null) {
+			anchors.push({
+				...leftAnchor,
+				...(rightAnchor === null
+					? {}
+					: {
+							duplicate: {
+								column: rightAnchor.column,
+								line: rightAnchor.line,
+								from: rightAnchor.from,
+								to: rightAnchor.to,
+							},
+						}),
+			});
+		}
+		if (rightAnchor !== null) {
+			anchors.push({
+				...rightAnchor,
+				...(leftAnchor === null
+					? {}
+					: { duplicate: { column: leftAnchor.column, line: leftAnchor.line, from: leftAnchor.from, to: leftAnchor.to } }),
+			});
+		}
+
+		connections.push({
+			id,
+			...(link.label === undefined ? {} : { label: link.label }),
+			tone: link.tone ?? (left !== null && right !== null ? "duplicate" : "unique"),
+			ends,
+			...(anchors.length === 0 ? {} : { anchors }),
+		});
+	});
+
+	const reasonColumn: LegacyColumn = {
+		id: "2",
+		title: "criteria",
+		mirrored: false,
+		plain: true,
+		ratio: 1,
+		scrollX: "criteria",
+		scrollY: "code",
+		corridor,
+		items: reasons.map((reason) => ({
+			id: reason.id,
+			text: reason.text,
+			...(reason.indent === undefined ? {} : { indent: reason.indent }),
+		})),
+	};
+	const paths = pair.columns ?? [{}, {}];
 
 	return {
 		rows,
-		connections: lanes,
+		connections,
 		columns: [
-			columnOf(flat, lanes, 0, paths[0]?.path, pair.left?.startLine, blockParent, context?.gutter ?? 220),
-			columnOf(flat, lanes, 1, paths[1]?.path, pair.right?.startLine, blockParent),
+			columnOf(flat, connections, 0, paths[0]?.path, pair.left?.startLine, blockParent, corridor),
+			reasonColumn,
+			columnOf(flat, connections, 1, paths[1]?.path, pair.right?.startLine, blockParent),
 		],
 	};
 };

@@ -33,6 +33,7 @@ export { PairLegend, type PairLegendProps, type PairNote } from "./PairBrowser/p
 export { viewable, matches } from "./PairBrowser/rows";
 export { PairModes, type PairMode, type PairModesProps } from "./PairBrowser/modes";
 export { buildPairBoard, type PairBoard as PairColumns } from "./model/pair/board";
+export { linkToneOf, laneToneOf, type LinkTone, type LaneTone } from "./model/tone";
 export { GUTTERS, gutterFor } from "./model/gutter";
 export { buildHref, useRoute, TABS } from "./model/hash";
 export { PAGE_SIZE, SORTS, sortFindings } from "./model/table";

@@ -10,7 +10,7 @@
 // snapshot row sits beside the line that produced it. Everything here is
 // arrangement: no affinity, no alignment, no colour.
 
-import { diffLines, locate, rangeOf } from "@md-code/sections/default/data-display/CodeDiff/model/index";
+import { diffLines } from "@md-code/sections/default/data-display/CodeDiff/model/index";
 import type { LineRow } from "@md-code/sections/default/data-display/CodeDiff/model/index";
 import type {
 	PaintedColumn,
@@ -64,10 +64,10 @@ export const codeColumnOf = (
 });
 
 /**
- * The character range of a NAME inside a code line, or `null`. The view computes the
- * range; the model only named the line and the word. The anchor is the ROOT usage
- * name (`Button`, `Input`) on the line the parser reported — never a deep library
- * name (`Loader`) that is not written in this file.
+ * The span the codec reported for this snapshot row's element, on its code
+ * line — `codeFrom`/`codeTo` from the row, the end exclusive. The report never
+ * searches the line for a name: a row without a span paints no word mark, and a
+ * span whose line is not one of the pair's own rows is dropped.
  */
 export const codeMark = (
 	rows: readonly LineRow[],
@@ -75,11 +75,14 @@ export const codeMark = (
 	row: ReportSnapshotRow,
 ): LineMark | null => {
 	const line = row.codeLine ?? row.line;
-	const name = row.codeName ?? row.via ?? row.tag;
-	if (!line || !name) return null;
-	const at = locate({ rows, column: side, name, line: Number(line) });
+	if (!line || row.codeFrom == null) return null;
+	const no = Number(line);
+	if (!rows.some((entry) => entry.cells?.[side]?.no === no)) return null;
+	const from = row.codeFrom;
+	const to = row.codeTo ?? Number.MAX_SAFE_INTEGER;
+	if (!Number.isInteger(from) || from < 0 || to <= from) return null;
 
-	return at === null ? null : { line: at.line, from: at.from, to: at.to };
+	return { line: String(no), from, to };
 };
 
 /**
@@ -95,19 +98,11 @@ export const twinsOf = <T extends PairRange>(marks: T[], left: string, right: st
 	rm.twin = { column: left, line: lm.line, from: lm.from, to: lm.to };
 };
 
-/** The range of a word inside a painted row's own text. */
-export const wordRangeOf = (text: string, word: string | null | undefined): PaintedMark | null => {
-	if (!word) return null;
-	const range = rangeOf(text, String(word));
-
-	return range === null ? null : { from: range.from, to: range.to };
-};
-
 /**
  * The snapshot column: one row per node, capped so it scrolls beside its code.
- * `indent` draws the tree, `blockParent` marks a row that heads its own group, and a
- * mark stands on the tag word so every piece of a lane is highlighted even before
- * the pointer arrives.
+ * `indent` draws the tree, `blockParent` marks a row that heads its own group.
+ * The row itself is what a lane joins; the generated snapshot text carries no
+ * searched word marks.
  */
 export const snapshotColumnOf = (
 	rows: readonly ReportSnapshotRow[],
@@ -128,13 +123,12 @@ export const snapshotColumnOf = (
 		line: row.line ?? undefined,
 		indent: row.depth ?? 0,
 		blockParent: parentIds?.has(row.id) === true,
-		marks: [wordRangeOf(row.text, row.tag)].filter((mark): mark is PaintedMark => mark !== null),
 	})),
 });
 
 /**
- * A column of painted rows that are not snapshot nodes: the comparison word of each
- * row is named by `label`, so the model marks it without knowing what it means.
+ * A column of painted rows that are not source code (snapshot rows, the reason
+ * column): no word is searched in the generated text.
  */
 export const matchColumnOf = (
 	items: readonly { id: string; text: string; line?: string | null; indent?: number; blockParent?: boolean; label?: string | null }[],
@@ -155,6 +149,5 @@ export const matchColumnOf = (
 		line: item.line ?? undefined,
 		indent: item.indent ?? 0,
 		...(item.blockParent === true ? { blockParent: true } : {}),
-		marks: [wordRangeOf(item.text, item.label)].filter((mark): mark is PaintedMark => mark !== null),
 	})),
 });

@@ -104,8 +104,8 @@ describe("group hover: header lights members, member does not", () => {
 
 describe("one block of several units: a row hover never burns the block", () => {
 	// THE REPORTED BUG: hovering row 32 of a block spanning rows 32…52 burned
-	// every row of the block. THE LAW: a row/word hover lights ONE unit; only a
-	// hover on the block's BODY or CAPTION lights every member.
+	// every row of the block. THE LAW: a row/word hover lights ONE unit; only
+	// the block channel lights every member.
 	const block: Ribbon[] = [
 		{
 			id: "b1",
@@ -145,9 +145,10 @@ describe("one block of several units: a row hover never burns the block", () => 
 		);
 	};
 
-	it("folds the three units into ONE block body", () => {
+	it("folds the three units into ONE block (membership), with no body shape", () => {
 		board();
-		expect(document.querySelectorAll("[data-block-plateau]").length).toBe(1);
+		expect(document.querySelectorAll("[data-block]").length).toBe(1);
+		expect(document.querySelectorAll("[data-block-plateau]").length).toBe(0);
 	});
 
 	it("lights only the hovered row's unit", () => {
@@ -157,18 +158,16 @@ describe("one block of several units: a row hover never burns the block", () => 
 		expect(document.querySelectorAll("[data-unit-hot]").length).toBe(1);
 	});
 
-	it("lights every member only when the BODY is under the pointer", () => {
+	it("paints no caption: the block is only its strips", () => {
 		board();
-		fireEvent.pointerOver(document.querySelector("[data-block-plateau]") as Element);
-		expect(hotIds().sort()).toEqual(["b1", "b2", "b3"]);
-		expect(document.querySelectorAll("[data-unit-hot]").length).toBe(0);
+		expect(document.querySelectorAll("[data-caption]").length).toBe(0);
+		expect(document.querySelectorAll("svg text").length).toBe(0);
 	});
 });
 
 describe("one block of several units: the lane and the word marks", () => {
-	// A row/word hover lights ONE unit AND burns its lane through the shared
-	// body; a BODY hover burns the block and lights NO word (the pointer is in
-	// the corridor, not on the code).
+	// A row/word hover lights ONE unit AND burns its whole strip in the hot tone;
+	// the block paints only its strips and no caption text.
 	const block: Ribbon[] = [
 		{
 			id: "b1",
@@ -216,24 +215,25 @@ describe("one block of several units: the lane and the word marks", () => {
 			return style !== "" && style !== "none";
 		});
 
-	it("(a) a row hover lights ONE unit WHOLE: its own body band, no stub", () => {
+	it("(a) a row hover lights ONE unit WHOLE: its own strip, no stub", () => {
 		board();
 		fireEvent.pointerOver(document.querySelector('[data-column="0"] [data-item="2"]') as Element);
 		expect(hotIds()).toEqual(["b2"]);
-		// The hovered unit takes the body it owns: the connection burns in ONE tone
-		// from the left row through the waist to the right row.
+		// The hovered unit splits out and burns its whole strip in ONE tone — no
+		// body shape and no stub.
 		const hot = document.querySelector('[data-paint][opacity]:not([opacity="0.16"])');
-		expect(document.querySelectorAll("[data-block-plateau]").length).toBe(1);
-		expect(document.querySelector("[data-block-plateau]")?.closest("[data-unit-hot]")).not.toBeNull();
+		expect(document.querySelectorAll("[data-block-plateau]").length).toBe(0);
+		const unitNode = document.querySelector("[data-unit-hot]");
+		expect(unitNode?.getAttribute("data-block")).toBe("b2");
+		expect(unitNode?.querySelectorAll("path").length).toBe(1);
 		expect(hot).not.toBeNull();
 		expect(outlined().length).toBe(2);
 	});
 
-	it("(b) a BODY hover burns every member and outlines NO word", () => {
+	it("(b) the block paints no caption and no extra text", () => {
 		board();
-		fireEvent.pointerOver(document.querySelector("[data-block-plateau]") as Element);
-		expect(hotIds().sort()).toEqual(["b1", "b2", "b3"]);
-		expect(outlined().length).toBe(0);
+		expect(document.querySelectorAll("[data-caption]").length).toBe(0);
+		expect(document.querySelectorAll("svg text").length).toBe(0);
 	});
 
 	it("(c) a WORD hover outlines exactly that word and its twin, and lights ONE unit", () => {
@@ -249,7 +249,7 @@ describe("one block of several units: the lane and the word marks", () => {
 		});
 		fireEvent.pointerOver(text.parentElement as Element, { clientX: 0, clientY: 0 });
 		expect(hotIds()).toEqual(["b2"]);
-		expect(document.querySelectorAll("[data-block-plateau]")).toHaveLength(1);
+		expect(document.querySelectorAll("[data-block-plateau]")).toHaveLength(0);
 		const words = outlined().map((span) => span.textContent ?? "");
 		expect(words).toEqual(["b", "b"]);
 	});

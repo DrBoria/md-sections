@@ -29,6 +29,11 @@ export interface ReportSnapshotRow {
 	/** The root usage name the reader wrote (`Button`), never a deep library name. */
 	codeName?: string | null;
 	codeLine?: string | null;
+	/** The span of the written element in its source line, as the codec reported
+	 *  it: 0-based `codeFrom`/`codeTo` columns on `codeLine` (end exclusive). A
+	 *  span that crosses lines carries `Number.MAX_SAFE_INTEGER` as `codeTo`. */
+	codeFrom?: number | null;
+	codeTo?: number | null;
 	/** How the node was reached (the component that rendered it), when the run knew. */
 	via?: string | null;
 	depth?: number;
@@ -81,6 +86,10 @@ export interface ReportFlowStep {
 	right: string;
 	leftStep?: ReportFlowSite | null;
 	rightStep?: ReportFlowSite | null;
+	/** The reason's two element names and evidence, when the payload names them. */
+	leftName?: string;
+	rightName?: string;
+	x?: number;
 }
 
 /** The name evidence the decision maker sent with a signature pair. */
@@ -111,32 +120,72 @@ export type ReportAstNode = readonly [
 	matched: 0 | 1,
 ];
 
-/** One piece the AST comparison counted: its form and what it was worth. */
-export interface ReportAstBlock {
-	index: number;
-	form: string;
-	percent: number | null;
+/** Removed payload shape; kept only because an out-of-zone re-export still names it. */
+export type ReportAstBlock = never;
+export type ReportAstUnmatched = never;
+
+/** One place an AST observation points at (1-based report line, 0-based columns). */
+export interface ReportAstPlace {
+	line: number;
+	column?: number;
+	columnEnd?: number;
+	lineEnd?: number;
 }
 
-/** One compared piece that did not correspond; `oneSided` pieces have no counterpart. */
-export interface ReportAstUnmatched {
-	index: number;
-	form: string;
-	oneSided?: boolean;
+/** One AST observation: its rule word, state and the places of both elements. */
+export interface ReportAstLane {
+	id: string;
+	/** The matcher's rule word — the caption (`callTargetName`, `operator`, `literalValue`, …). */
+	rule: string;
+	state: "match" | "mismatch";
+	a?: ReportAstPlace;
+	b?: ReportAstPlace;
+	x?: number;
+	/** The reason's two element names, read from the observation (§5.0). */
+	leftName?: string;
+	rightName?: string;
 }
 
-/** What the AST group compared, on both sides and in totals. */
+/** What the AST group compared, on both sides and in its observation lanes. */
 export interface ReportPairAst {
 	left?: ReportAstNode | null;
 	right?: ReportAstNode | null;
-	blocks?: readonly ReportAstBlock[];
-	unmatched?: readonly ReportAstUnmatched[];
+	lanes?: readonly ReportAstLane[];
 }
 
 /** What the pair was analysed with, keyed by the group that analysed it. */
 export interface ReportPairAnalysis {
 	signature?: { names?: ReportPairNames; name?: ReportPairName };
 	ast?: ReportPairAst;
+	readonly [category: string]: unknown;
+}
+
+/** One side of a compared observation: the construct, where it sits, its value. */
+export interface ReportAnalysisSide {
+	readonly name?: string;
+	readonly line?: number | null;
+	readonly value?: string;
+	readonly [key: string]: unknown;
+}
+
+/** One compared observation of a category, as the engine counted it in `n`. */
+export interface ReportAnalysisRow {
+	readonly name?: string;
+	readonly left?: ReportAnalysisSide | null;
+	readonly right?: ReportAnalysisSide | null;
+	readonly shared?: boolean;
+	readonly same?: boolean;
+	readonly [key: string]: unknown;
+}
+
+/** One category group of the analysis: the rows the decision compared and its counters. */
+export interface ReportAnalysisCategory {
+	readonly rows?: readonly ReportAnalysisRow[];
+	readonly sharedCount?: number;
+	readonly agreedCount?: number;
+	readonly hasEvidence?: boolean;
+	readonly evidence?: Readonly<Record<string, unknown>>;
+	readonly [key: string]: unknown;
 }
 
 /**

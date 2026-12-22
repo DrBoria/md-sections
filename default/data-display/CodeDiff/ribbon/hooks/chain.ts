@@ -6,11 +6,11 @@ import type { RowRef } from "@md-code/sections/default/data-display/CodeDiff/row
  * ── THE CHAIN ──────────────────────────────────────────────────────────────
  *
  * A ribbon is ONE logical entity. Hovering any piece of it — a word, a row, a
- * connector, a caption, in ANY column — resolves to the SAME chain: every end,
- * every connector, every caption, every text anchor (and its duplicate). The
- * chain is painted at ONE uniform intensity; nothing else lights. Because the
- * chain is a single object, both sides light the exact same set — symmetry is
- * automatic, not computed per side.
+ * connector, in ANY column — resolves to the SAME chain: every end, every
+ * connector, every text anchor (and its duplicate). The chain is painted at
+ * ONE uniform intensity; nothing else lights. Because the chain is a single
+ * object, both sides light the exact same set — symmetry is automatic, not
+ * computed per side.
  */
 
 export interface Chain {

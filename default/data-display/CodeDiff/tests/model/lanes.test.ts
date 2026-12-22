@@ -77,15 +77,19 @@ describe("locate honors an explicit from/to span on the asked line", () => {
 		expect(locate({ rows, column: 0, name: "7", line: 1, from: 5, to: 6 })).toEqual({ line: "1", from: 5, to: 6 });
 	});
 
-	it("without from/to the old first-occurrence search is unchanged", () => {
+	it("a line-only end names the row and invents no word range", () => {
 		const rows = rowsOf([VALUE_LINE], [VALUE_LINE]);
-		expect(locate({ rows, column: 0, name: "7", line: 1 })).toEqual({ line: "1", from: 1, to: 2 });
+		expect(locate({ rows, column: 0, name: "7", line: 1 })).toEqual({ line: "1" });
 	});
 
-	it("an out-of-bounds span falls back to the name search", () => {
+	it("a span past the line's end is clamped (never a name search)", () => {
 		const rows = rowsOf([VALUE_LINE], [VALUE_LINE]);
-		expect(locate({ rows, column: 0, name: "7", line: 1, from: 5, to: 99 })).toEqual({ line: "1", from: 1, to: 2 });
-		expect(locate({ rows, column: 0, name: "7", line: 1, from: 5, to: 5 })).toEqual({ line: "1", from: 1, to: 2 });
+		expect(locate({ rows, column: 0, name: "7", line: 1, from: 5, to: 99 })).toEqual({
+			line: "1",
+			from: 5,
+			to: VALUE_LINE.length,
+		});
+		expect(locate({ rows, column: 0, name: "7", line: 1, from: 5, to: 5 })).toBeNull();
 	});
 
 	it("only the asked line may use the span", () => {
@@ -113,7 +117,7 @@ describe("resolveLanes carries a link end's from/to into the ribbon anchors", ()
 		]);
 	});
 
-	it("a link end without a span keeps the old name search", () => {
+	it("a line-only link end lights its rows without an invented word mark", () => {
 		const rows = rowsOf([VALUE_LINE], [VALUE_LINE]);
 		const noSpan: MemberLink = {
 			connectionId: "same:value:7",
@@ -123,10 +127,9 @@ describe("resolveLanes carries a link end's from/to into the ribbon anchors", ()
 			right: { name: "7", line: 1 },
 		};
 		const ribbons = resolveLanes(rows, ["0", "1"], [noSpan]);
-		expect((ribbons[0]?.anchors ?? []).map((a) => [a.from, a.to])).toEqual([
-			[1, 2],
-			[1, 2],
-		]);
+		expect(ribbons.length).toBe(1);
+		expect(ribbons[0]?.anchors ?? []).toEqual([]);
+		expect(ribbons[0]?.ends.map((end) => end.rows)).toEqual([["1"], ["1"]]);
 	});
 });
 

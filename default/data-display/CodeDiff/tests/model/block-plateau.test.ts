@@ -3,21 +3,16 @@ import { measureRibbon } from "@md-code/sections/default/data-display/CodeDiff/r
 import type { RibbonColumnBox } from "@md-code/sections/default/data-display/CodeDiff/ribbon/measure";
 import { positionRibbons } from "@md-code/sections/default/data-display/CodeDiff/ribbon/hooks/position";
 import type { Positioned } from "@md-code/sections/default/data-display/CodeDiff/ribbon/hooks/position";
-import { RIBBON } from "@md-code/sections/default/data-display/CodeDiff/constants";
 import type { Ribbon } from "@md-code/sections/default/data-display/CodeDiff/ribbon/types";
 import type { Box } from "@md-code/sections/default/data-display/CodeDiff/rows/types";
 import type { AnchorLookup } from "@md-code/sections/default/data-display/CodeDiff/surface/types";
 
-// ── ONE BLOCK, ONE FLAT BAND ───────────────────────────────────────────────
+// ── ONE BLOCK, ONE SLOT, NO CAPTION ───────────────────────────────────────
 //
-// Six units with the SAME caption and tone over six adjacent rows form ONE
-// block. THE LAW: every unit of the block paints the SAME flat plateau — one
-// `nodeY` and one `half` — and only its first member carries the caption,
-// centred in the block's slot. Each unit's own ends never leave their rows.
-//
-// The old geometry shifted every unit by its own natural centre; units whose
-// `center` was not the midpoint of their ends (plus `round()` noise) fanned out
-// over dozens of pixels. An ABSOLUTE plateau erases that: the spread is 0.
+// Six units with the SAME label and tone over six adjacent rows form ONE
+// block: they share ONE slot. Every unit still paints its OWN unbroken strip
+// (one cubic bend per strip — no flat plateau, no elbows, no text), and each
+// unit's ends never leave their rows.
 
 const ROW = 18;
 /** A row box's painted height (the inter-line gap keeps the last 2px free). */
@@ -25,11 +20,9 @@ const ROW_BODY = ROW - 2;
 const UNITS = 6;
 const CORRIDOR_LEFT = 100;
 const CORRIDOR_RIGHT = 200;
-/** The middle third of the corridor: where the flat plateau runs. */
+/** The middle third of the corridor: where the flat run runs. */
 const MIDDLE_FROM = (2 * CORRIDOR_LEFT + CORRIDOR_RIGHT) / 3;
 const MIDDLE_TO = (CORRIDOR_LEFT + 2 * CORRIDOR_RIGHT) / 3;
-/** Baseline offset that centres a caption glyph box in its slot. */
-const GLYPH_DROP = (RIBBON.CaptionBaseline - RIBBON.CaptionDescent) / 2;
 /** Samples taken along each path segment (so a range of x sees the flat run). */
 const STEPS_PER_SEGMENT = 16;
 
@@ -131,9 +124,8 @@ const sampledPoints = (path: string): Point[] => {
 };
 
 const pathOf = (entry: Positioned): string => entry.shape.connectors[0]?.path ?? "";
-const centreOf = (entry: Positioned): number => (entry.slot.top + entry.slot.bottom) / 2;
 
-describe("one block → one flat plateau (the fan is gone)", () => {
+describe("one block → one slot, no flat plateau, no caption", () => {
 	it("gives all six units ONE slot", () => {
 		const first = placed[0]!.slot;
 		for (const entry of placed) {
@@ -142,26 +134,26 @@ describe("one block → one flat plateau (the fan is gone)", () => {
 		}
 	});
 
-	it("paints the SAME flat band in the middle third of the corridor for every unit", () => {
-		const band = (entry: Positioned): { top: number; bottom: number } => {
-			const ys = sampledPoints(pathOf(entry))
+	it("keeps every unit's strip on its own rows across the whole corridor (one smooth bend)", () => {
+		placed.forEach((entry, i) => {
+			const path = pathOf(entry);
+			expect((path.match(/C/g) ?? []).length).toBe(2);
+			const ys = sampledPoints(path)
 				.filter((point) => point.x >= MIDDLE_FROM && point.x <= MIDDLE_TO)
 				.map((point) => point.y);
 			expect(ys.length).toBeGreaterThan(0);
-			return { top: Math.min(...ys), bottom: Math.max(...ys) };
-		};
-		const first = band(placed[0]!);
-		for (const entry of placed) {
-			const current = band(entry);
-			expect(current.top).toBeCloseTo(first.top, 2);
-			expect(current.bottom).toBeCloseTo(first.bottom, 2);
-		}
+			expect(Math.abs(Math.min(...ys) - i * ROW)).toBeLessThanOrEqual(0.6);
+			expect(Math.abs(Math.max(...ys) - (i * ROW + ROW_BODY))).toBeLessThanOrEqual(0.6);
+		});
 	});
 
-	it("carries exactly ONE caption, centred in the shared slot", () => {
-		const captioned = placed.filter((entry) => entry.shape.caption !== null && entry.shape.caption.text.length > 0);
-		expect(captioned.length).toBe(1);
-		expect(Math.abs(captioned[0]!.shape.caption!.y - GLYPH_DROP - centreOf(placed[0]!))).toBeLessThanOrEqual(0.6);
+	it("paints no caption: every unit keeps its strip and the slot is shared", () => {
+		for (const entry of placed) {
+			expect(entry.shape.label).toBe("x");
+			expect(entry.shape.connectors.length).toBe(1);
+			expect(entry.slot.top).toBe(placed[0]!.slot.top);
+			expect(entry.slot.bottom).toBe(placed[0]!.slot.bottom);
+		}
 	});
 
 	it("keeps every unit's ends on its own rows", () => {

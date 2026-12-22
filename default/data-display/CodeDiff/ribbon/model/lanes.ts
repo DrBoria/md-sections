@@ -32,17 +32,23 @@ const laneMarks = (
 	const left = link.left === null ? null : locate(endArgs(link.left, link.leftColumn));
 	const right = link.right === null ? null : locate(endArgs(link.right, link.rightColumn));
 	if (!left && !right) return null;
-	const mark = (column: string, end: MemberLinkEnd, at: Located): KeyedMark => ({
-		column,
-		line: at.line,
-		from: at.from,
-		to: at.to,
-		name: end.name,
-		...(end.key === undefined ? {} : { key: end.key }),
-	});
+	const mark = (column: string, end: MemberLinkEnd, at: Located): KeyedMark | null => {
+		if (at.from === undefined || at.to === undefined) return null;
+
+		return {
+			column,
+			line: at.line,
+			from: at.from,
+			to: at.to,
+			name: end.name,
+			...(end.key === undefined ? {} : { key: end.key }),
+		};
+	};
 	const marks: KeyedMark[] = [];
-	if (left && link.left !== null) marks.push(mark(link.leftColumn, link.left, left));
-	if (right && link.right !== null) marks.push(mark(link.rightColumn, link.right, right));
+	const leftMark = left && link.left !== null ? mark(link.leftColumn, link.left, left) : null;
+	const rightMark = right && link.right !== null ? mark(link.rightColumn, link.right, right) : null;
+	if (leftMark !== null) marks.push(leftMark);
+	if (rightMark !== null) marks.push(rightMark);
 	return { left, right, marks };
 };
 

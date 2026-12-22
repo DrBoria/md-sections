@@ -2,12 +2,11 @@
  * ── RIBBON GEOMETRY ────────────────────────────────────────────────────────
  *
  * Pure math, scene-graph free. A ribbon names row ids; this measures their real
- * boxes and returns closed filled bands + connectors. A connector ALWAYS spans
- * two measured row boxes — its ends never leave their rows. When a corridor is
- * crowded, the POSITION hook shifts the flat middle (waist) down between rows;
- * the caption rides the plateau, so text and road never separate.
+ * boxes and returns its closed connector strips. A connector ALWAYS spans two
+ * measured row boxes — its ends never leave their rows — and the POSITION hook
+ * allocates each lane a disjoint slot band inside the corridor.
  */
-export { LABEL_THICKNESS, CAPTION_MIN } from "./measure/constants";
+export { LABEL_THICKNESS } from "./measure/constants";
 export type { RibbonColumnBox } from "./measure/boxes";
 export { measureRibbon } from "./measure/synthesize";
 export type { MeasureArgs } from "./measure/connectors";

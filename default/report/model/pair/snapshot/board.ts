@@ -12,8 +12,8 @@
 // declarations.
 //
 // The model states facts (the snapshot rows, each pointing at the code line that
-// produced it); this module arranges them into columns, and the lanes module turns
-// the matched nodes into the connections between them. The board draws every
+// produced it); this module arranges them into columns, and the lanes module
+// turns the matched nodes into the connections between them. The board draws every
 // ribbon, band and mark — no geometry is computed here.
 
 import type { LineRow } from "@md-code/sections/default/data-display/CodeDiff/model/index";
@@ -29,8 +29,11 @@ import {
 	matchColumnOf,
 	snapshotColumnOf,
 } from "@md-code/sections/default/report/model/pair/snapshot/rows";
+import type { MarksByLine } from "@md-code/sections/default/report/model/pair/snapshot/rows";
 import { buildStylesBoard } from "@md-code/sections/default/report/model/pair/snapshot/styles";
 import type { CssComparison } from "@md-code/sections/default/report/model/pair/snapshot/styles";
+
+export type { CssComparison, CssComparisonRow } from "@md-code/sections/default/report/model/pair/snapshot/styles";
 
 /** Everything the board needs for one pair and one snapshot signal. */
 export interface SnapshotBoard {
@@ -63,6 +66,19 @@ const framed = (column: PaintedColumn, plain: false | true, corridor?: number): 
 	...(corridor === undefined ? {} : { corridor }),
 });
 
+/** The five columns of a board whose decision compared nothing: the middle says so. */
+const notComparedColumns = (
+	rows: readonly LineRow[],
+	paths: readonly { readonly path?: string }[],
+	marksByLine: MarksByLine,
+): readonly PaintedColumn[] => [
+	framed(codeColumnOf(rows, 0, "0", paths[0]?.path, marksByLine), false, 70),
+	framed(matchColumnOf([], "1", false, "tree", "tree"), true, 70),
+	framed(matchColumnOf([{ id: "not-compared", text: "not compared" }], "2"), true, 70),
+	framed(matchColumnOf([], "3", true, "tree", "tree"), true, 70),
+	framed(codeColumnOf(rows, 1, "4", paths[1]?.path, marksByLine), false),
+];
+
 /**
  * Build the five-column snapshot board for one pair and one signal (structure,
  * accessibility or styles). Returns null when the snapshots are unavailable, so
@@ -88,6 +104,11 @@ export const buildSnapshotBoard = (
 	const paths = pair.columns ?? [];
 
 	if (signal === "styles") {
+		const leftHasCss = (leftSnap.html ?? []).some((row) => Object.keys(row.css ?? {}).length > 0);
+		const rightHasCss = (rightSnap.html ?? []).some((row) => Object.keys(row.css ?? {}).length > 0);
+		if (!leftHasCss && !rightHasCss) {
+			return { rows, connections: [], blocks: [], columns: notComparedColumns(rows, paths, new Map()) };
+		}
 		return deps ? buildStylesBoard(pair, deps.compareCss, deps.similarity) : null;
 	}
 
@@ -100,7 +121,7 @@ export const buildSnapshotBoard = (
 	// snapshot columns, so the screen shows what is shared, not everything.
 	const shownLeft = pairs.map((pair_) => pair_.left);
 	const shownRight = pairs.map((pair_) => pair_.right);
-	const { connections, marksByLine } = connectionsOf(pairs, rows, signal);
+	const { connections, marksByLine } = connectionsOf(pairs, rows);
 	// Every matched node heads its own row (emphasised); no subtree block — a hover
 	// lights ITS OWN lane only, never the whole subtree.
 	const leftParents = new Set(shownLeft.map((row) => row.id));
@@ -118,7 +139,7 @@ export const buildSnapshotBoard = (
 				matchColumnOf(
 					pairs.map((pair_, index) => ({
 						id: `m${index}`,
-						text: matchTextOf(pair_, labelOf(pair_.left, signal), signal),
+						text: matchTextOf(pair_, signal),
 						line: pair_.left.line,
 						blockParent: midParents.has(`m${index}`),
 						label: labelOf(pair_.left, signal),

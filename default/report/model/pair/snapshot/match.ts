@@ -1,12 +1,13 @@
 // ── MATCHING THE TWO SNAPSHOTS ─────────────────────────────────────────────
 //
 // Rows are matched the way the ENGINE matches nodes: two interactive elements
-// (`input` ↔ `button`) correspond fully, otherwise by tag affinity (a `div` and a
-// `section` correspond as generic containers, `b` ≡ `strong`), refined by the CSS
-// they carry. A pair is shown with the state it ended in (`same` or `differs`)
-// unless the two tags are exactly equal or synonyms — then it is the same thing.
+// (`input` ↔ `button`) correspond fully, otherwise by the SHARED tag closeness
+// table (`@md-code/utils/normalize/markup` — one table per pair, per §2.5),
+// refined by the CSS they carry. Equal tags (lower case; the codec already
+// reads `b` as `strong` and `i` as `em`) are the same thing.
 
 import type { ReportSnapshotRow } from "@md-code/sections/default/report/model/types";
+import { tagCloseness } from "@md-code/utils/normalize/markup/tag-closeness";
 
 /** Which snapshot a board draws: the built DOM, the announcement, or the styles. */
 export type SnapshotSignal = "structure" | "a11y" | "styles";
@@ -18,39 +19,18 @@ export interface SnapshotPair {
 	sim: number;
 }
 
-// Tag affinity, mirroring normalize/dom.ts: exact = 1, synonyms = 1, two generic
-// containers = 0.75, otherwise 0.
-const GENERIC = new Set([
-	"div",
-	"span",
-	"section",
-	"header",
-	"footer",
-	"article",
-	"aside",
-	"nav",
-	"main",
-	"fieldset",
-	"form",
-]);
-const SYNONYMS = new Map([
-	["b", "strong"],
-	["strong", "b"],
-	["i", "em"],
-	["em", "i"],
-]);
-
+// Tag affinity: equal tags (lower case) are the same thing — 1; otherwise the
+// shared closeness table (`article`/`header`/`footer` ↔ `div` — 0.7, …); a pair
+// with no entry is not close — 0.
 export const tagAffinity = (a: string | undefined, b: string | undefined): number => {
 	const ta = String(a || "").toLowerCase();
 	const tb = String(b || "").toLowerCase();
 	if (ta === tb) return 1;
-	if (SYNONYMS.get(ta) === tb) return 1;
-	if (GENERIC.has(ta) && GENERIC.has(tb)) return 0.75;
 
-	return 0;
+	return tagCloseness(ta, tb) ?? 0;
 };
 
-// Interactive elements, mirroring normalize/dom.ts INTERACTIVE_TAGS. The engine
+// Interactive elements, kept here for the board's display pairing. The engine
 // pairs any two interactive nodes (input ↔ button is the SAME kind of thing — a
 // control the user operates), so the board must pair them too or a real
 // duplicate (EmailInput ↔ NavToggle) shows an empty screen.
@@ -73,7 +53,7 @@ const INTERACTIVE = new Set([
 ]);
 const interactiveTag = (tag: string | undefined): boolean => INTERACTIVE.has(String(tag || "").toLowerCase());
 
-/** The tags are the same thing when equal or synonyms. */
+/** The tags are the same thing when they are equal. */
 export const sameTag = (a: string | undefined, b: string | undefined): boolean => tagAffinity(a, b) === 1;
 
 const cssPairs = (css: Readonly<Record<string, string>> | undefined): Set<string> =>

@@ -1,52 +1,24 @@
 import type { Ribbon, RibbonConnector } from "@md-code/sections/default/data-display/CodeDiff/ribbon/types";
 import type { AnchorLookup } from "@md-code/sections/default/data-display/CodeDiff/surface/types";
-import { waistOf, waistPath } from "@md-code/sections/default/data-display/CodeDiff/ribbon/waist";
-import type { Waist, WaistInput } from "@md-code/sections/default/data-display/CodeDiff/ribbon/waist";
 import { round } from "./constants";
-import { connectorPath, waistInputOf } from "./boxes";
+import { connectorPath, corridorEdges } from "./boxes";
 import type { MeasuredEnd, PairContext, RibbonColumnBox } from "./boxes";
-/** The waist of a pair of ends: the shared input and the band it produces.
- *  One computation per pair, so the connector path, the plateau and the
- *  sleeves can never disagree about where the flat middle is. */
-const pairOf = (
-	left: MeasuredEnd,
-	right: MeasuredEnd,
-	ctx: PairContext,
-): { input: WaistInput; waist: Waist } | null => {
-	const input = waistInputOf(left, right, ctx);
-	return input === null ? null : { input, waist: waistOf(input) };
-};
 
-/** One connector between neighbouring ends: ONE unbroken strip covering both
- *  rows and the corridor between them (waist for a pair, straight strip for N). */
-const connectorOf = (
-	left: MeasuredEnd,
-	right: MeasuredEnd,
-	ctx: PairContext,
-	twoEnds: boolean,
-): RibbonConnector | null => {
-	const pair = pairOf(left, right, ctx);
-	if (pair === null || left.box === null || right.box === null) return null;
-	const { input } = pair;
-	if (twoEnds) {
-		const { waist } = pair;
-		return {
-			from: left.column,
-			to: right.column,
-			path: waistPath(input, waist),
-			height: round(waist.half * 2),
-			cx: waist.midX,
-			cy: waist.nodeY,
-		};
-	}
-	const { ax, bx } = input;
-	const al = input.al ?? ax;
-	const br = input.br ?? bx;
+/** One connector between neighbouring ends: ONE unbroken smooth strip covering
+ *  both ends' rows and the corridor between them — the single geometry every
+ *  ribbon uses, whether it has two ends or N. There is no second, angular
+ *  variant: a ribbon always bends through the corridor with one cubic. */
+const connectorOf = (left: MeasuredEnd, right: MeasuredEnd, ctx: PairContext): RibbonConnector | null => {
+	if (left.box === null || right.box === null) return null;
+	const edges = corridorEdges(left, right, ctx);
+	if (edges === null) return null;
+	const { ax, bx } = edges;
 	const height = Math.max(left.box.bottom - left.box.top, right.box.bottom - right.box.top);
+
 	return {
 		from: left.column,
 		to: right.column,
-		path: connectorPath(left.box, right.box, { ax, bx, al, br }),
+		path: connectorPath(left.box, right.box, edges),
 		height: round(height),
 		cx: round((ax + bx) / 2),
 		cy: round((Math.max(left.box.top, right.box.top) + Math.min(left.box.bottom, right.box.bottom)) / 2),
@@ -60,7 +32,7 @@ const connectorsOf = (ends: readonly MeasuredEnd[], ctx: PairContext): RibbonCon
 		const left = ends[i];
 		const right = ends[i + 1];
 		if (left === undefined || right === undefined) continue;
-		const connector = connectorOf(left, right, ctx, ends.length === 2);
+		const connector = connectorOf(left, right, ctx);
 		if (connector !== null) out.push(connector);
 	}
 	return out;
@@ -71,18 +43,15 @@ export interface MeasureArgs {
 	readonly columns: readonly RibbonColumnBox[];
 	readonly lookup: AnchorLookup;
 	readonly rowHeight: number;
-	/** Moves the two-column waist to its allocated slot; ends stay put. */
+	/** The lane's natural band (where the slot packer starts it). */
 	readonly shift?: number;
-	/** THE LAW OF ONE FLAT PLATEAU: an ABSOLUTE screen Y for the flat middle.
-	 *  It wins over `shift` (which stays for ungrouped units and old callers),
-	 *  so every unit of one block gets the SAME `nodeY` and `half` — one band. */
-	readonly plateau?: number;
-	/** The allocated band thickness when the slot packer shrank it; the
-	 *  natural thickness (label / red / gap) when omitted. */
+	/** The allocated band thickness (label / red / gap) when the packer shrank it. */
 	readonly thickness?: number;
+	/** The allocated absolute Y of the lane's band (its slot centre). */
+	readonly plateau?: number;
 	/** The row ids OTHER ribbons place on each column (the blocks a lone end
 	 *  hugs). A one-ended ribbon's synthetic gap end aims at the gap above the
 	 *  opposite block's first row / below its last row — never into mid-air. */
 	readonly placed?: ReadonlyMap<string, readonly string[]>;
 }
-export { pairOf, connectorsOf };
+export { connectorOf, connectorsOf };

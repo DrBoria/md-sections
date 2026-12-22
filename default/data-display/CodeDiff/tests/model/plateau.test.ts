@@ -6,9 +6,10 @@ import type { Ribbon } from "@md-code/sections/default/data-display/CodeDiff/rib
 import type { Box } from "@md-code/sections/default/data-display/CodeDiff/rows/types";
 import type { AnchorLookup } from "@md-code/sections/default/data-display/CodeDiff/surface/types";
 
-// ONE PLATEAU PER BLOCK: adjacent lanes with the SAME caption + tone share ONE
-// plateau and ONE caption. They keep their own chains (ids, ends, connectors) —
-// the pairing law is untouched. Different captions never merge.
+// ONE SLOT PER BLOCK: lanes that cover EXACTLY the same rows on every column
+// and share the tone and label share ONE slot band. They keep their own chains
+// (ids, ends, connectors) — the pairing law is untouched. The same label on
+// different rows never merges.
 
 const ROW = 18;
 const columns: RibbonColumnBox[] = [
@@ -61,32 +62,17 @@ const placedOf = (ribbons: readonly Ribbon[]) =>
 		() => [],
 	);
 
-describe("(c) three adjacent lanes with the same caption share ONE plateau + ONE caption", () => {
+describe("(c) the same label on different rows gives separate slots", () => {
 	const ribbons = [lane("a", "1"), lane("b", "2"), lane("c", "3")];
 	const placed = placedOf(ribbons);
 
-	it("assigns all three the SAME slot (one plateau, never stacked)", () => {
-		const first = placed[0]!.slot;
-		for (const p of placed) {
-			expect(p.slot.top).toBe(first.top);
-			expect(p.slot.bottom).toBe(first.bottom);
-		}
-	});
-
-	it("paints exactly ONE caption for the block", () => {
-		expect(placed.filter((p) => p.shape.caption !== null).length).toBe(1);
-	});
-
-	it("centres the ONE caption in the shared plateau, not at its top edge", () => {
-		const caption = placed.find((p) => p.shape.caption !== null)?.shape.caption;
-		const slot = placed[0]!.slot;
-		expect(caption).toBeTruthy();
-		const centre = (slot.top + slot.bottom) / 2;
-		// The glyph box is centred on the shared slot (baseline ≈ centre + (ascent−descent)/2).
-		expect(Math.abs(caption!.y - centre)).toBeLessThanOrEqual(6);
-		// The old bug put the baseline at slot.top + 11 — for a 3-row plateau that
-		// hugged the top edge over the sleeves. It must now sit well below that.
-		expect(caption!.y).toBeGreaterThan(slot.top + 11);
+	it("gives each lane its own slot (the label is not the key across rows)", () => {
+		for (let i = 0; i < placed.length; i += 1)
+			for (let j = i + 1; j < placed.length; j += 1) {
+				const a = placed[i]!.slot;
+				const b = placed[j]!.slot;
+				expect(a.top < b.bottom && b.top < a.bottom).toBe(false);
+			}
 	});
 
 	it("keeps every chain's ends and id unchanged (per-chain connectors)", () => {
@@ -98,30 +84,29 @@ describe("(c) three adjacent lanes with the same caption share ONE plateau + ONE
 	});
 });
 
-describe("a different caption between two same-caption lanes does not split the block", () => {
+describe("identical ends, tone and label share ONE slot", () => {
 	const ribbons = [
 		lane("a", "1", { label: "return" }),
-		lane("b", "2", { label: "throw" }),
-		lane("c", "3", { label: "return" }),
+		lane("b", "1", { label: "return" }),
+		lane("c", "1", { label: "return" }),
 	];
 	const placed = placedOf(ribbons);
 
-	it("groups by (wall, key) — 'return' shares one plateau, 'throw' keeps its own", () => {
-		// ONE grouping law: the key is the caption, not row adjacency. a and c are
-		// twins inside one wall even with b between them; b is a block of its own.
-		expect(placed.filter((p) => p.shape.caption !== null).length).toBe(2);
-		expect(placed[0]!.slot.top).toBe(placed[2]!.slot.top);
-		expect(placed[1]!.slot.top).not.toBe(placed[0]!.slot.top);
+	it("assigns all three the SAME slot (one band, never stacked)", () => {
+		const first = placed[0]!.slot;
+		for (const p of placed) {
+			expect(p.slot.top).toBe(first.top);
+			expect(p.slot.bottom).toBe(first.bottom);
+		}
 	});
 });
 
-describe("same caption but non-adjacent lanes stay separate plateaus", () => {
+describe("same label but non-adjacent lanes stay separate slots", () => {
 	const ribbons = [lane("a", "1"), lane("b", "6")];
 	const placed = placedOf(ribbons);
 
 	it("does not merge lanes whose rows are far apart", () => {
 		expect(placed[0]!.slot.top).not.toBe(placed[1]!.slot.top);
-		expect(placed.filter((p) => p.shape.caption !== null).length).toBe(2);
 	});
 });
 
@@ -163,7 +148,11 @@ const tallPlaced = (ribbons: readonly Ribbon[]) =>
 	);
 
 describe("(Z2) a shared plateau is exactly as tall as its member rows", () => {
-	const ribbons = [lane("a", "1"), lane("b", "2")];
+	const shared = [
+		{ column: "0", rows: ["1", "2"] },
+		{ column: "1", rows: ["1", "2"] },
+	];
+	const ribbons = [lane("a", "1", { ends: shared }), lane("b", "1", { ends: shared })];
 	const placed = tallPlaced(ribbons);
 	const height = placed[0]!.slot.bottom - placed[0]!.slot.top;
 
@@ -174,27 +163,20 @@ describe("(Z2) a shared plateau is exactly as tall as its member rows", () => {
 		expect(height).toBeLessThanOrEqual(2 * ROW + 1);
 	});
 
-	it("paints ONE caption, centred in the plateau", () => {
-		const captions = placed.filter((p) => p.shape.caption !== null);
-		expect(captions.length).toBe(1);
-		const centre = (placed[0]!.slot.top + placed[0]!.slot.bottom) / 2;
-		expect(Math.abs(captions[0]!.shape.caption!.y - centre)).toBeLessThanOrEqual(6);
+	it("keeps both units' own strips (nothing merges their geometry)", () => {
+		for (const entry of placed) expect(entry.shape.connectors.length).toBe(1);
 	});
 });
 
-describe("(Z2) ONE uncovered row does not split a wall; TWO do", () => {
-	// The wall law: fewer than RIBBON.WallGapRows (2) uncovered rows keep lanes
-	// in one wall, so they may share a plateau.
-	it("rows 1 and 3 (one uncovered row) share one plateau and one caption", () => {
+describe("(Z2) different rows never share a slot, adjacent or far apart", () => {
+	it("rows 1 and 3 (one uncovered row) get two slots", () => {
 		const placed = tallPlaced([lane("a", "1"), lane("b", "3")]);
-		expect(placed[0]!.slot.top).toBe(placed[1]!.slot.top);
-		expect(placed.filter((p) => p.shape.caption !== null).length).toBe(1);
+		expect(placed[0]!.slot.top).not.toBe(placed[1]!.slot.top);
 	});
 
-	it("rows 1 and 4 (two uncovered rows) get two distinct plateaus", () => {
+	it("rows 1 and 4 (two uncovered rows) get two distinct slots", () => {
 		const placed = tallPlaced([lane("a", "1"), lane("b", "4")]);
 		expect(placed[0]!.slot.top).not.toBe(placed[1]!.slot.top);
-		expect(placed.filter((p) => p.shape.caption !== null).length).toBe(2);
 	});
 });
 
@@ -222,9 +204,8 @@ describe("(Z2) the wall follows a unit's FIRST interval, not its widest column",
 	};
 	const placed = tallPlaced([a, b]);
 
-	it("shares one plateau and paints one caption", () => {
-		expect(placed[0]!.slot.top).toBe(placed[1]!.slot.top);
-		expect(placed.filter((p) => p.shape.caption !== null).length).toBe(1);
+	it("keeps two slots (their ends differ on both columns)", () => {
+		expect(placed[0]!.slot.top).not.toBe(placed[1]!.slot.top);
 	});
 });
 
@@ -232,8 +213,9 @@ describe("(Z2) a synthetic gap tip does not inflate the plateau", () => {
 	// A ONE-SIDED lane's synthetic gap end can sit far from its real row (it hugs
 	// the opposite block). The shared plateau must be measured from the REAL
 	// rows only, so two adjacent one-sided lanes give a 2-row-tall plateau.
-	const laneOne: Ribbon = { id: "one", tone: "unique", label: "property", ends: [{ column: "0", rows: ["1"] }] };
-	const laneTwo: Ribbon = { id: "two", tone: "unique", label: "property", ends: [{ column: "0", rows: ["2"] }] };
+	const realEnds = [{ column: "0", rows: ["1", "2"] }];
+	const laneOne: Ribbon = { id: "one", tone: "unique", label: "property", ends: realEnds };
+	const laneTwo: Ribbon = { id: "two", tone: "unique", label: "property", ends: realEnds };
 	// Column 1 has a far block (rows 1..8) the gap tips hug.
 	const blockLookup: AnchorLookup = (column, id) => {
 		const n = Number(id);

@@ -14,8 +14,8 @@ import { connectedMapOf } from "@md-code/sections/default/data-display/CodeDiff/
 export interface BoardFocus {
 	readonly hoverRibbon: string | null;
 	readonly setHoverRibbon: (id: string | null) => void;
-	/** The first member of the block whose BODY/CAPTION is under the pointer:
-	 *  the ONLY hover that burns a whole block. */
+	/** The first member of the block the block channel names: the ONLY hover
+	 *  that burns a whole block. */
 	readonly hoverBlock: string | null;
 	readonly setHoverBlock: (id: string | null) => void;
 	readonly hoverRow: RowRef | null;
@@ -89,8 +89,8 @@ export const useBoardFocus = ({ ribbons, columns, chain, groups, pickedRibbon }:
 	// Hover wins while it lasts; when the pointer leaves, the PICKED chain stays
 	// lit (click-to-focus keeps its chain glowing until another pick or unpick).
 	const hotRibbon = hoverChain?.ribbon.id ?? pickedRibbon;
-	// A PICK is ONE chain, so it never burns a block: only a pointer on a body
-	// or a caption does (`hoverBlock`).
+	// A PICK is ONE chain, so it never burns a block: only the block channel
+	// does (`hoverBlock`).
 	const hotBlock = hoverBlock;
 	const hotRows = useMemo(() => groupRowsOf(hoverRow, groups, columns), [hoverRow, groups, columns]);
 	const connected = useMemo(() => {
@@ -99,8 +99,8 @@ export const useBoardFocus = ({ ribbons, columns, chain, groups, pickedRibbon }:
 	}, [columns, ribbons, focusedChain]);
 	// Text marks follow the HOVERED chain only — a picked chain keeps its ribbon
 	// hot, but pointing at another word must not repaint the picked chain's text.
-	// A pointer on a block's BODY/CAPTION names the BLOCK, not a row: it lights
-	// no word (the pointer is in the corridor, not on the code).
+	// A pointer on the block channel names the BLOCK, not a row: it lights no
+	// word (the pointer is in the corridor, not on the code).
 	const highlightsChain = hoverBlock !== null ? null : hoverChain;
 	const highlights = useMemo(() => highlightsOf(highlightsChain), [highlightsChain]);
 

@@ -74,7 +74,8 @@ export interface ReportDecision {
 	/** The final score (`S × C`) — the one number every screen shows. */
 	score?: number;
 	weights?: Record<string, number>;
-	thresholds?: Record<string, number>;
+	/** The one threshold the pair's score was read against. */
+	threshold?: number;
 	signals?: readonly ReportDecisionSignal[];
 	/** The sentences that explain the score; `tone` is the reason's own key. */
 	why?: readonly { text?: string; tone?: string }[];
@@ -136,13 +137,15 @@ export interface ReportPageKind {
 	count: number;
 }
 
-/** One signal the run declares: key, caption, short name, what it measures, its ink. */
+/** One signal the run declares: key, caption, short name, what it measures, its ink, and the words of its middle column. */
 export interface ReportSignal {
 	key: string;
 	label: string;
 	short?: string;
 	what?: string;
 	color?: string;
+	/** The middle-column header for this mode's board ("html snapshot", "ast match", …). */
+	middle?: string;
 }
 
 /** One finding: a local item, the canonical item it was matched against, or both. */

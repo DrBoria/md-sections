@@ -24,6 +24,8 @@ export interface PairMode {
 	what?: string;
 	/** A key of the nearest zone's status map: the dot beside the label. */
 	status?: string;
+	/** The words of this mode's middle column, in the report's own vocabulary. */
+	middle?: string;
 }
 
 export interface PairModesProps {

@@ -35,6 +35,11 @@ const libEntries: Record<string, string> = {
 	// snapshots), so a report never ships the board it does not draw.
 	"report-pair-lenses": "default/report/pair-lenses/index.ts",
 	"report-pair-snapshot": "default/report/pair-snapshot/index.ts",
+	// The pair payload's tone vocabularies: pure constants, safe to import from
+	// a Node report builder without pulling the React section in.
+	"report-tone": "default/report/model/tone.ts",
+	// The caption vocabulary a report builder labels one compared piece with.
+	"report-words": "default/report/model/lanes/words.ts",
 };
 
 const entry = Object.fromEntries(Object.entries(libEntries).map(([name, file]) => [name, resolve(rootDir, file)]));

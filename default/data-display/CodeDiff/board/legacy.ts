@@ -46,6 +46,11 @@ export interface LegacyConnection extends Omit<Ribbon, "ends" | "anchors"> {
 		twin?: { column: string; line: string; from: number; to: number };
 	})[];
 	readonly anchors?: readonly RibbonTextAnchor[];
+	/** The reason's two element names, read from the observation (§5.0). */
+	readonly leftName?: string;
+	readonly rightName?: string;
+	/** The observation's evidence when it differs from a plain match. */
+	readonly x?: number;
 }
 export interface LegacyBlock {
 	readonly id: string;
@@ -80,6 +85,7 @@ export const adaptLegacyBoard = (board: LegacyBoard): AdaptedBoard => {
 	const columns: Column[] = board.columns.map((column) => ({
 		id: column.id,
 		...(column.title === undefined ? {} : { title: column.title }),
+		...(column.fold === undefined ? {} : { fold: column.fold }),
 		...(column.mirrored === undefined ? {} : { mirrored: column.mirrored }),
 		...(column.ratio === undefined ? {} : { ratio: column.ratio }),
 		...(column.scrollX === undefined ? {} : { scrollX: column.scrollX }),

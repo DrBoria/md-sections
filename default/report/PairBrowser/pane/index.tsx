@@ -55,10 +55,6 @@ export type PairPaneProps = Pick<
 	revealed?: boolean;
 };
 
-/** The words a snapshot head puts over its middle columns. */
-const middleLabel = (mode: string): string =>
-	mode === "a11y" ? "screen reader" : mode === "styles" ? "resolved css" : "html snapshot";
-
 /**
  * The pair's board beside its controls: what this pair is, how it is drawn, and
  * what the terminal said about it.
@@ -111,9 +107,11 @@ export const PairPane = ({
 	// The head mirrors the board ONE CELL PER COLUMN, whatever their number, plus one
 	// spacer cell over each stated corridor — that is why a two-column board keeps its
 	// middle track. The first and last column are the two sources; a column between
-	// them takes the mode's own middle word.
+	// them takes the mode's own middle word, as the report's vocabulary states it.
+	const middle = modes.find((entry) => entry.key === mode)?.middle ?? "";
 	const headCells = (view?.columns ?? []).flatMap((column, index, all) => {
-		const path = index === 0 || index === all.length - 1 ? (column.path ?? "") : middleLabel(mode);
+		const path =
+			column.title ?? (index === 0 || index === all.length - 1 ? (column.path ?? "") : middle);
 		const track = column.ratio === undefined ? "minmax(0, 1fr)" : `${column.ratio}fr`;
 		const last = index === all.length - 1;
 		return last ? [{ path, track }] : [{ path, track }, { path: "", track: `${column.corridor ?? gutterFor(gutter)}px` }];

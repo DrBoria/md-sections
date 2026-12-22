@@ -12,8 +12,8 @@ import { layoutRowBoxes } from "@md-code/sections/default/data-display/CodeDiff/
 
 // THE BOARD'S BOUNDS ARE THE VISIBLE ROWS, not the column pane. The pane is the
 // whole scrollable area (1078px tall in the real board); the rows are only the
-// first..last rendered line. A crowded corridor packs its slots AND captions
-// inside [firstRowTop, lastRowBottom] — never into the empty pane below the code.
+// first..last rendered line. A crowded corridor packs its slot bands inside
+// [firstRowTop, lastRowBottom] — never into the empty pane below the code.
 
 const ROW = 14;
 const ROWS = 8;
@@ -100,14 +100,6 @@ describe("board bounds come from the VISIBLE ROWS, not the column pane", () => {
 		}
 	});
 
-	it("every caption rides inside [firstRowTop, lastRowBottom]", () => {
-		for (const p of scene.measured) {
-			expect(p.shape.caption).not.toBeNull();
-			expect(p.shape.caption?.y).toBeGreaterThanOrEqual(firstRowTop);
-			expect(p.shape.caption?.y).toBeLessThanOrEqual(lastRowBottom);
-		}
-	});
-
 	it("the pane height is NOT the bounds: a taller pane changes no slot", () => {
 		expect(PANE_BOTTOM).toBeGreaterThan(lastRowBottom);
 		const taller = sceneOf(
@@ -117,8 +109,8 @@ describe("board bounds come from the VISIBLE ROWS, not the column pane", () => {
 	});
 
 	it("using the column pane as bounds (the old input) would leak slots below the last row", () => {
-		// The leak needs a stack that OVERFLOWS its wall: 12 blocks cannot hold 14px
-		// caption slots inside 8 rows, so a taller bound lets them paint below the rows.
+		// The leak needs a stack that OVERFLOWS its wall: 12 blocks cannot hold their
+		// natural thickness inside 8 rows, so a taller bound lets them paint below the rows.
 		const lanes = Array.from({ length: 12 }, (_, i) => crowded(`p${i}`));
 		const paneBoxes = columnCells.flatMap((c) => (c.box === null ? [] : [c.box]));
 		const leaky = sceneOf(ctxWith(columnCells, paneBoxes, lanes));
@@ -127,8 +119,8 @@ describe("board bounds come from the VISIBLE ROWS, not the column pane", () => {
 });
 
 describe("W1a-contain: the scene's painted extent NEVER exceeds the real rows (10 labeled lanes / 5 rows)", () => {
-	// The band is the rows' own extent and never grows: the one fit law keeps
-	// the first k captions readable and degrades the overflow to thin lanes.
+	// The band is the rows' own extent and never grows: the one fit law shrinks
+	// every slot proportionally.
 	// The painted extent therefore never exceeds the code's own content — a
 	// synced scroll can never detach a ribbon from its rows.
 	const FIVE = 5;
@@ -186,21 +178,18 @@ describe("W1a-contain: the scene's painted extent NEVER exceeds the real rows (1
 		for (const p of scene.measured) expect(p.slot.top).toBeGreaterThanOrEqual(FIRST);
 	});
 
-	it("extent.bottom NEVER exceeds the last row; every caption rides inside the rows", () => {
+	it("extent.bottom NEVER exceeds the last row; every slot rides inside the rows", () => {
 		expect(scene.extent!.bottom).toBeLessThanOrEqual(LAST_ROW_BOTTOM);
 		for (const p of scene.measured) {
 			expect(p.slot.bottom).toBeLessThanOrEqual(LAST_ROW_BOTTOM);
-			if (p.shape.caption !== null) expect(p.shape.caption.y + 3).toBeLessThanOrEqual(LAST_ROW_BOTTOM);
+			expect(p.slot.bottom - p.slot.top).toBeGreaterThan(0);
 		}
-		const captioned = scene.measured.filter((p) => p.shape.caption !== null);
-		expect(captioned.length).toBeGreaterThan(0);
-		expect(captioned.length).toBeLessThan(scene.measured.length);
 	});
 });
 
 describe("a zero-height anchor above the first visible row never lowers the band", () => {
 	// A folded row renders a width:0;height:0 data-anchor: a measurement POINT, not
-	// a visible row. It must not extend the bounds, or a lane's caption slot is
+	// a visible row. It must not extend the bounds, or a lane's slot band is
 	// packed above the first visible row.
 	const FIRST = 345;
 	const ANCHOR = 327;
@@ -249,13 +238,11 @@ describe("a zero-height anchor above the first visible row never lowers the band
 		expect(Math.min(...boxes.map((b) => b.top))).toBe(FIRST);
 	});
 
-	it("slots and captions stay at or below the first visible row", () => {
+	it("slots stay at or below the first visible row", () => {
 		const scene = sceneOf(shiftedCtx(layoutRowBoxes(layout, new Map())));
 		expect(scene.measured.length).toBe(ribbons.length);
 		for (const p of scene.measured) {
 			expect(p.slot.top).toBeGreaterThanOrEqual(FIRST);
-			expect(p.shape.caption).not.toBeNull();
-			expect(p.shape.caption?.y).toBeGreaterThanOrEqual(FIRST);
 		}
 	});
 

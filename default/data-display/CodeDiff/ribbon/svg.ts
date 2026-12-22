@@ -1,7 +1,5 @@
-import type { MeasuredRibbon } from "./types";
 import type { Box } from "@md-code/sections/default/data-display/CodeDiff/rows/types";
 import type { Positioned } from "./hooks/position";
-import type { ThemeInterface } from "@md-code/styles/types";
 import type { RibbonContext } from "./context";
 import type { Scene } from "./scene";
 import { blockGroups, cutGroups, paintedBlocks, paintGroups } from "./plateau";
@@ -54,38 +52,6 @@ export const groupHintPath = (ctx: RibbonContext, key: string): SVGElement | nul
 	return path;
 };
 
-export interface CaptionGroupArgs {
-	readonly shape: MeasuredRibbon;
-	readonly theme: ThemeInterface;
-}
-
-/** A ribbon's caption: a top-layer text with a clamped, possibly truncated
- *  label. The full label is a <title> child when truncated (hover tooltip).
- *  `data-caption` keeps hover-chain resolution working from the caption. */
-export const captionGroup = ({ shape, theme }: CaptionGroupArgs): SVGElement | null => {
-	if (shape.caption === null || shape.label === null) return null;
-	const caption = shape.caption;
-	const text = document.createElementNS(SVG_NS, "text");
-	text.setAttribute("x", String(caption.x));
-	text.setAttribute("y", String(caption.y));
-	text.setAttribute("text-anchor", "middle");
-	text.setAttribute("font-size", String(RIBBON.CaptionFontSize));
-	text.setAttribute("font-family", theme.font.family.text);
-	// A caption rides its plateau OVER the band fill, so it uses the READABLE
-	// board ink (`sectionContent`), never the softer `status.dim` ink: dim glyphs
-	// over the pale wash were unreadable. The chain's intensity is carried by the
-	// band fill, not by the text, so the same ink serves hot and standing states.
-	text.setAttribute("fill", theme.colors.sectionContent);
-	text.setAttribute("data-caption", shape.id);
-	text.textContent = caption.text;
-	if (caption.title !== undefined) {
-		const title = document.createElementNS(SVG_NS, "title");
-		title.textContent = caption.title;
-		text.append(title);
-	}
-	return text;
-};
-
 /** Ensure a layer group exists inside the SVG, creating it once. */
 export const layerGroup = (svg: SVGSVGElement, current: SVGGElement | null): SVGGElement => {
 	if (current !== null) return current;
@@ -94,11 +60,10 @@ export const layerGroup = (svg: SVGSVGElement, current: SVGGElement | null): SVG
 	return group;
 };
 
-/** Paint order: hints → colour groups (bodies + sleeves) → captions. */
+/** Paint order: hints → colour groups (every ribbon path). */
 export interface CommitLayers {
 	readonly hints: SVGGElement | null;
 	readonly blocks: SVGGElement | null;
-	readonly captions: SVGGElement | null;
 }
 
 /** ONE cut: a LUMINANCE mask that keeps the group's OWN silhouette white and
@@ -124,19 +89,17 @@ export interface CommitArgs {
 	readonly layers: CommitLayers;
 	readonly scene: Scene;
 	readonly ctx: RibbonContext;
-	readonly theme: ThemeInterface;
 }
 
-/** Commit a whole scene: hints, then ONE group per COLOUR (the bodies and
- *  sleeves of every block of that colour at its single alpha), then captions in
- *  a TOP layer. */
+/** Commit a whole scene: hints, then ONE group per COLOUR (every path of every
+ *  block of that colour at its single alpha). The ribbon is only its strip:
+ *  no text is drawn on it. */
 export const commitScene = ({
 	svg,
 	layers,
 	scene,
 	ctx,
-	theme,
-}: CommitArgs): { hints: SVGGElement; blocks: SVGGElement; captions: SVGGElement } => {
+}: CommitArgs): { hints: SVGGElement; blocks: SVGGElement } => {
 	const hints = layerGroup(svg, layers.hints);
 	hints.replaceChildren(...scene.hints);
 	const byId = new Map(scene.measured.map((entry) => [entry.ribbon.id, entry]));
@@ -146,11 +109,10 @@ export const commitScene = ({
 			return unit === undefined ? [] : [unit];
 		});
 	const blocks = layerGroup(svg, layers.blocks);
-	// ONE unit hover lights ONE unit; only a hover on a block's body/caption
-	// lights the whole block (`hotBlock`). The hot unit is split into its own
-	// node so it can take the hot alpha without dragging its block along — and it
-	// burns WHOLE: its own row on both sides, its connectors, its waist, its
-	// plateau (see `paintedBlocks`).
+	// ONE unit hover lights ONE unit; only the block channel (`hotBlock`) lights
+	// the whole block. The hot unit is split into its own node so it can
+	// take the hot alpha without dragging its block along — and it burns WHOLE:
+	// its own row on both sides and its whole connectors (see `paintedBlocks`).
 	const hot = { hotRibbon: ctx.hotRibbon, hotBlock: ctx.hotBlock };
 	const paint = paintGroups(paintedBlocks(blockGroups(scene.measured, hot), hot), { tone: ctx.tone, ...hot });
 	const nodes = paint.map((group) => paintGroup({ group, unitsOf, ...hot }));
@@ -169,11 +131,5 @@ export const commitScene = ({
 		nodes[at]?.setAttribute("mask", `url(#${id})`);
 	});
 	blocks.replaceChildren(defs, ...nodes);
-	const captions = layerGroup(svg, layers.captions);
-	captions.replaceChildren(
-		...scene.measured
-			.map(({ shape }) => captionGroup({ shape, theme }))
-			.filter((node): node is SVGElement => node !== null),
-	);
-	return { hints, blocks, captions };
+	return { hints, blocks };
 };

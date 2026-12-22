@@ -28,13 +28,12 @@ export const WORD_TOKEN_RE = /[\w$]+|\s+|[^\w$\s]/g;
 // ── RIBBON ALGORITHM CONSTANTS ─────────────────────────────────────────────
 //
 // Domain constants of the ribbon GEOMETRY, not style magic numbers: no theme
-// token can say "how tall a caption band must be" or "how wide one monospace
-// advance is". They live here, exported, so a value has one home and a stated
-// reason (README §1/§4: a component stores no values; an ALGORITHM may — as long
-// as the constant is NAMED and documented). The geometry modules import them; no
-// styled template carries them inline.
+// token can say "how thick a band must be". They live here, exported, so a
+// value has one home and a stated reason (README §1/§4: a component stores no
+// values; an ALGORITHM may — as long as the constant is NAMED and documented).
+// The geometry modules import them; no styled template carries them inline.
 export const RIBBON = {
-	/** Band thickness of a labelled lane: a ~14px caption glyph must fit. */
+	/** Band thickness of a labelled lane. */
 	LabelThickness: 16,
 	/** Band thickness of an unlabelled (red) lane. */
 	RedThickness: 6,
@@ -42,30 +41,11 @@ export const RIBBON = {
 	GapThickness: 4,
 	/** Half of the thin inter-line gap tip (a 2px stub between rows). */
 	GapHalf: 1,
-	/** Approximate monospace advance (px) used to fit a caption to the corridor. */
-	CharWidth: 6,
-	/** Caption glyph size (px) in the SVG; paired with `CharWidth` when fitting. */
-	CaptionFontSize: 10,
-	/** Caption baseline inside its slot (a 10px glyph box is ~14px tall). */
-	CaptionBaseline: 11,
-	/** Descent (px) below the caption baseline in that ~14px glyph box. Together
-	 *  with `CaptionBaseline` it centres the glyph box in its slot: the baseline
-	 *  sits `(ascent − descent) / 2` below the slot's centre, so a caption is
-	 *  centred in a TALL shared plateau instead of hugging its top edge. */
-	CaptionDescent: 3,
-	/** The waist plateau spans the middle 60% of the corridor (half = 30%). */
-	PlateauHalf: 0.3,
-	/** Fraction of each corridor edge zone a cubic approach run occupies. */
-	RunFraction: 0.45,
 	/** Row boxes within this many px of each other merge into one block. */
 	Adjacent: 2,
 	/** Minimum clearance (px) between two packed lanes in one corridor. */
 	PackGap: 2,
-	/** A labelled band never shrinks below this (a 10px glyph needs 14px). */
-	LabeledFloor: 14,
-	/** Any lane never shrinks below this. */
-	Floor: 3,
-	/** Absolute minimum a lane's band may shrink to when even the floors overflow
+	/** Absolute minimum a lane's band may shrink to when the stack overflows
 	 *  the board band (shrinking is the only escape valve; never below 0). */
 	MinThickness: 2,
 	/** Corridor stub (px) a one-column group-hint lane reaches toward a neighbour. */
@@ -83,7 +63,7 @@ export const RIBBON = {
 	 *  break. */
 	WallGapRows: 2,
 	/** Wall index of a grouping unit with no real row: it stands alone and owns
-	 *  no wall band (never a real wall, never another unit's plateau). */
+	 *  no wall band. */
 	NoWall: -1,
 } as const;
 

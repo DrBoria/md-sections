@@ -8,7 +8,6 @@ import type { RibbonContext } from "@md-code/sections/default/data-display/CodeD
 import type { Ribbon } from "@md-code/sections/default/data-display/CodeDiff/ribbon/types";
 import type { Box } from "@md-code/sections/default/data-display/CodeDiff/rows/types";
 import type { AnchorLookup } from "@md-code/sections/default/data-display/CodeDiff/surface/types";
-import { codeBoard } from "@md-code/styles/themes";
 
 // ── OPACITY IS A COLOUR FACT, NOT A BLOCK FACT ─────────────────────────────
 // Two blocks of ONE wall may paint the SAME colour; their sleeves cross in the
@@ -115,10 +114,9 @@ const committing = (
 	const svg = document.createElementNS(SVG_NS, "svg");
 	commitScene({
 		svg,
-		layers: { hints: null, blocks: null, captions: null },
+		layers: { hints: null, blocks: null },
 		scene: sceneOf(ctx),
 		ctx,
-		theme: codeBoard,
 	});
 	return svg;
 };
@@ -137,13 +135,14 @@ describe("two blocks of one colour compose in ONE paint group", () => {
 		expect(alphaOf(groups[0] ?? null)).toBeCloseTo(DUP_ALPHA, 9);
 	});
 
-	it("keeps BOTH blocks (membership) inside that group, each with its own body", () => {
+	it("keeps BOTH blocks (membership) inside that group, with no body shape", () => {
 		const paint = paints(svg)[0];
 		expect(paint).toBeDefined();
 		if (paint === undefined) return;
 		const blocks = blocksIn(paint);
 		expect(blocks.length).toBe(2);
-		for (const block of blocks) expect(block.querySelectorAll("[data-block-plateau]").length).toBe(1);
+		for (const block of blocks) expect(block.querySelectorAll("[data-block-plateau]").length).toBe(0);
+		expect(svg.querySelectorAll("[data-block-plateau]").length).toBe(0);
 		expect(blocks.map((block) => block.getAttribute("data-block"))).toEqual(["a1 a2 a3", "b1 b2 b3"]);
 	});
 
@@ -151,17 +150,15 @@ describe("two blocks of one colour compose in ONE paint group", () => {
 		const paint = paints(svg)[0];
 		if (paint === undefined) return;
 		const paths = [...paint.querySelectorAll("path")];
-		expect(paths.length).toBe(2 + 6);
+		expect(paths.length).toBe(6);
 		for (const path of paths) expect(path.getAttribute("fill")).toBe(DUP_BARE);
 	});
 
-	it("keeps six unit groups and the member chains on the bodies", () => {
+	it("keeps six unit groups (one strip each) and the member chains on the blocks", () => {
 		expect(svg.querySelectorAll("[data-ribbon]").length).toBe(6);
 		for (const group of [...svg.querySelectorAll("[data-ribbon]")])
 			expect(group.querySelectorAll("path").length).toBe(1);
-		const members = [...svg.querySelectorAll("[data-block-plateau]")].map((body) =>
-			body.getAttribute("data-ribbon-members"),
-		);
+		const members = [...svg.querySelectorAll("[data-block]")].map((block) => block.getAttribute("data-block"));
 		expect(members).toEqual(["a1 a2 a3", "b1 b2 b3"]);
 	});
 
@@ -174,7 +171,7 @@ describe("two blocks of one colour compose in ONE paint group", () => {
 describe("a unit hover splits ONE unit into its own paint group", () => {
 	const svg = committing(sameColour(), "a2", null);
 
-	it("keeps the hot unit ALONE (its body + its sleeve) and cuts it out of the standing group", () => {
+	it("keeps the hot unit ALONE (its one strip) and cuts it out of the standing group", () => {
 		expect(
 			paints(svg)
 				.map(alphaOf)
@@ -190,14 +187,14 @@ describe("a unit hover splits ONE unit into its own paint group", () => {
 				block.getAttribute("data-unit-hot"),
 			]),
 		).toEqual([["a2", "false", "true"]]);
-		expect(hot.querySelectorAll("path").length).toBe(2);
+		expect(hot.querySelectorAll("path").length).toBe(1);
 		const standing = paints(svg).find((group) => alphaOf(group) === DUP_ALPHA);
 		expect(standing).toBeDefined();
 		if (standing === undefined) return;
 		expect(blocksIn(standing).map((block) => block.getAttribute("data-block"))).toEqual(["a1 a2 a3", "b1 b2 b3"]);
-		// The hot node owns the shared body of its block; the sibling block keeps
-		// its own — a body is painted once, and only the hot one burns.
-		expect(standing.querySelectorAll("[data-block-plateau]").length).toBe(1);
+		// No body shape: the standing group paints the other units' strips only, and
+		// its mask cuts the hot unit's strip out so two alphas never stack.
+		expect(standing.querySelectorAll("[data-block-plateau]").length).toBe(0);
 		expect(standing.getAttribute("mask")).toMatch(/^url\(#/);
 		expect(standing.querySelectorAll('[data-ribbon][data-hot="true"]').length).toBe(0);
 	});

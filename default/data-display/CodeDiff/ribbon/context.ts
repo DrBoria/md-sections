@@ -24,9 +24,8 @@ export interface RibbonContext {
 	readonly tone: ToneApi;
 	/** The focused chain's ribbon id (hover or pick), or null. */
 	readonly hotRibbon: string | null;
-	/** The first member of the block whose BODY or CAPTION is under the pointer,
-	 *  or null. THE LAW: only this burns the WHOLE block; a unit hover leaves the
-	 *  block standing. */
+	/** The first member of the block the block channel names, or null. THE LAW:
+	 *  only this burns the WHOLE block; a unit hover leaves the block standing. */
 	readonly hotBlock: string | null;
 	/** Row keys lit by a hovered group header (column::id). */
 	readonly hotRows: ReadonlySet<string>;

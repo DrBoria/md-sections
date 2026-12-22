@@ -77,29 +77,24 @@ export const useBoardPointer = ({
 const firstMember = (members: string | null | undefined): string | undefined =>
 	members?.trim().split(/\s+/)[0] || undefined;
 
-/** Where a pointer landed: on ONE unit's sleeve, or on a whole block (its body
- *  or its caption). THE LAW: only `block` may burn every member; `unit` lights
- *  that ONE unit. */
+/** Where a pointer landed: on ONE unit's strip, or on a whole block (a
+ *  membership element). THE LAW: only `block` may burn every member; `unit`
+ *  lights that ONE unit. */
 export type HoverSource = "unit" | "block";
 
 /** The hover source of an SVG target, or null outside the ribbon shapes. */
 export const hoverSourceOf = (target: Element): HoverSource | null => {
-	if (target.closest("[data-ribbon-members]") !== null || target.closest("[data-caption]") !== null) return "block";
+	if (target.closest("[data-ribbon-members]") !== null) return "block";
 	if (target.closest("[data-ribbon]") !== null) return "unit";
 	return null;
 };
 
 /** The ribbon a pointer event is over: its SVG group carries data-ribbon; a
- *  caption in the top layer carries data-caption; a block BODY carries the ids
- *  of its members and behaves as its FIRST member (the chain a hover on the
- *  former top unit resolved to). */
+ *  block membership element carries the ids of its members and behaves as its
+ *  FIRST member (the chain a hover on the former top unit resolved to). */
 export const ribbonAt = (target: Element, ribbons: readonly Ribbon[]): Ribbon | null => {
 	const owner = target.closest("[data-ribbon]");
-	const caption = target.closest("[data-caption]");
 	const block = target.closest("[data-ribbon-members]");
-	const id =
-		owner?.getAttribute("data-ribbon") ??
-		caption?.getAttribute("data-caption") ??
-		firstMember(block?.getAttribute("data-ribbon-members"));
+	const id = owner?.getAttribute("data-ribbon") ?? firstMember(block?.getAttribute("data-ribbon-members"));
 	return id == null ? null : (ribbons.find((r) => r.id === id) ?? null);
 };

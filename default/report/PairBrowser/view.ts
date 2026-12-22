@@ -54,6 +54,9 @@ export interface LaneLike {
 	readonly id?: string;
 	readonly tone?: string;
 	readonly label?: string | null;
+	readonly leftName?: string;
+	readonly rightName?: string;
+	readonly x?: number;
 	readonly ends?: readonly {
 		column: string;
 		items: readonly (string | number)[];
@@ -75,6 +78,9 @@ export const legacyConnections = (lanes: readonly LaneLike[]): LegacyConnection[
 		id: lane.id ?? "",
 		...(lane.tone === undefined ? {} : { tone: lane.tone }),
 		...(lane.label == null ? {} : { label: lane.label }),
+		...(lane.leftName === undefined ? {} : { leftName: lane.leftName }),
+		...(lane.rightName === undefined ? {} : { rightName: lane.rightName }),
+		...(lane.x === undefined ? {} : { x: lane.x }),
 		ends: (lane.ends ?? []).map((end) => ({
 			column: end.column,
 			items: end.items.map(String),

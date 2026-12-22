@@ -77,6 +77,16 @@
 			"import": "./dist/report-pair-snapshot.js",
 			"default": "./dist/report-pair-snapshot.js"
 		},
+		"./report/tone": {
+			"types": "./dist/types/default/report/model/tone.d.ts",
+			"import": "./dist/report-tone.js",
+			"default": "./dist/report-tone.js"
+		},
+		"./report/words": {
+			"types": "./dist/types/default/report/model/lanes/words.d.ts",
+			"import": "./dist/report-words.js",
+			"default": "./dist/report-words.js"
+		},
 		"./*": {
 			"types": "./dist/types/*.d.ts",
 			"import": "./dist/*.js",
@@ -96,6 +106,12 @@
 			],
 			"report/pair-snapshot": [
 				"./dist/types/default/report/pair-snapshot/index.d.ts"
+			],
+			"report/tone": [
+				"./dist/types/default/report/model/tone.d.ts"
+			],
+			"report/words": [
+				"./dist/types/default/report/model/lanes/words.d.ts"
 			],
 			"report": [
 				"./dist/types/default/report/index.d.ts"

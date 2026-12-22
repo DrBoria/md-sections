@@ -10,15 +10,14 @@ import type { Ribbon } from "@md-code/sections/default/data-display/CodeDiff/rib
 import type { Column } from "@md-code/sections/default/data-display/CodeDiff/columns/types";
 import type { Box } from "@md-code/sections/default/data-display/CodeDiff/rows/types";
 import type { AnchorLookup } from "@md-code/sections/default/data-display/CodeDiff/surface/types";
-import { codeBoard } from "@md-code/styles/themes";
 
 // ── A HOT CHAIN BURNS WHOLE ───────────────────────────────────────────────
 //
-// THE LAW: a unit hover lights that ONE unit WHOLE — its own row on both sides,
-// its connectors, its waist and the plateau band it owns — and ONE alpha of its
-// colour: the standing part of its block paints no body at all, and the standing
+// THE LAW: a unit hover lights that ONE unit WHOLE — its own row on both sides
+// and its whole connector strip (one unbroken path) — in ONE alpha of its
+// colour: the standing part of its block keeps its own paths, and the standing
 // paint group is CUT where the hot silhouette lies, so two alphas never stack
-// into a third tone. A block hover burns the whole body the same way.
+// into a third tone. A block-channel hover burns every member the same way.
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const ROW = 18;
@@ -97,7 +96,7 @@ const committing = (hotRibbon: string | null, hotBlock: string | null): Fixture 
 	};
 	const scene = sceneOf(ctx);
 	const svg = document.createElementNS(SVG_NS, "svg");
-	commitScene({ svg, layers: { hints: null, blocks: null, captions: null }, scene, ctx, theme: codeBoard });
+	commitScene({ svg, layers: { hints: null, blocks: null }, scene, ctx });
 	return { svg, scene };
 };
 
@@ -110,61 +109,33 @@ const alphaOf = (node: Element | null): number => Number(node?.getAttribute("opa
 /** The paint group a node is committed into (its opacity is the fill's alpha). */
 const paintAlphaOf = (node: Element | null): number => alphaOf(node?.closest("[data-paint]") ?? null);
 
-/** A closed rectangle's EXTENT read back from its `d` (paired coordinates). */
-interface Rect {
-	readonly x1: number;
-	readonly x2: number;
-	readonly top: number;
-	readonly bottom: number;
-}
-const rectOf = (path: Element): Rect => {
-	const numbers = (path.getAttribute("d") ?? "").replace(/[A-Z]/g, " ").trim().split(/\s+/).map(Number);
-	const xs = numbers.filter((_, at) => at % 2 === 0);
-	const ys = numbers.filter((_, at) => at % 2 === 1);
-	return { x1: Math.min(...xs), x2: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
-};
-
 describe("a unit hover burns its chain whole", () => {
 	const { svg, scene } = committing(UNIT_HOVER_ID, null);
 	const shape = scene.measured.find((entry) => entry.ribbon.id === UNIT_HOVER_ID)?.shape;
-	const body = svg.querySelector("[data-block-plateau]");
 	const unitGroup = svg.querySelector(`[data-ribbon="${UNIT_HOVER_ID}"]`);
 
-	it("paints the unit's OWN plateau band in the hot group — not a one-row stub", () => {
-		expect(svg.querySelectorAll("[data-block-plateau]").length).toBe(1);
-		expect(paintAlphaOf(body)).toBeCloseTo(HOT_ALPHA, 9);
-		if (body === null || shape?.plateau === null || shape === undefined) return;
-		const box = rectOf(body);
-		expect(box.x1).toBeCloseTo(shape.plateau.x1, 2);
-		expect(box.x2).toBeCloseTo(shape.plateau.x2, 2);
-		expect(box.top).toBeCloseTo(shape.plateau.top, 2);
-		expect(box.bottom).toBeCloseTo(shape.plateau.bottom, 2);
-		expect(box.bottom - box.top).toBeGreaterThan(ROW);
+	it("paints the unit's WHOLE strip in the hot group — one path, no body shape", () => {
+		expect(svg.querySelectorAll("[data-block-plateau]").length).toBe(0);
+		expect(paintAlphaOf(unitGroup)).toBeCloseTo(HOT_ALPHA, 9);
+		const d = unitGroup?.querySelector("path")?.getAttribute("d") ?? "";
+		expect(d).toBe(shape?.connectors[0]?.path);
 	});
 
-	it("draws the body and both sleeves in ONE node — the connection never breaks", () => {
-		const node = body?.closest("[data-unit-hot]");
+	it("draws the whole connection in ONE node — the connection never breaks", () => {
+		const node = unitGroup?.closest("[data-unit-hot]");
 		expect(node?.getAttribute("data-block")).toBe(UNIT_HOVER_ID);
 		expect(node?.querySelectorAll("[data-ribbon]").length).toBe(1);
 		const d = unitGroup?.querySelector("path")?.getAttribute("d") ?? "";
-		// Two closed sub-paths: the sleeve on each side of the corridor.
-		expect((d.match(/M/g) ?? []).length).toBe(2);
-		expect(paintAlphaOf(unitGroup)).toBeCloseTo(HOT_ALPHA, 9);
-	});
-
-	it("leaves NO body in the standing group (a body is painted once)", () => {
-		const standing = [...svg.querySelectorAll("[data-block-plateau]")].filter(
-			(node) => !node.closest("[data-unit-hot]"),
-		);
-		expect(standing).toEqual([]);
+		// ONE closed sub-path: the strip itself, from one column edge to the other.
+		expect((d.match(/M/g) ?? []).length).toBe(1);
 	});
 
 	it("cuts the hot silhouette out of the standing group of its colour", () => {
 		const cutter = svg.querySelector("[data-paint-cuts] mask");
 		expect(cutter).not.toBeNull();
 		if (cutter === null) return;
-		// ONE black shape per hot silhouette: the body and the sleeve.
-		expect(cutter.querySelectorAll('[fill="#000"]').length).toBe(2);
+		// ONE black shape per hot silhouette: the unit's one strip.
+		expect(cutter.querySelectorAll('[fill="#000"]').length).toBe(1);
 		const masked = [...svg.querySelectorAll("[data-paint]")].filter((node) =>
 			node.getAttribute("mask")?.startsWith("url(#"),
 		);
@@ -181,16 +152,18 @@ describe("a unit hover burns its chain whole", () => {
 	});
 });
 
-describe("a block hover burns the whole body and cuts the standing group", () => {
+describe("a block-channel hover burns the whole block and cuts the standing group", () => {
 	const { svg } = committing(null, BLOCK_HOVER_ID);
 
 	it("burns every member", () => {
 		expect(hotIds(svg)).toEqual(ribbons.map((ribbon) => ribbon.id));
 	});
 
-	it("puts the body in the hot paint group", () => {
-		expect(svg.querySelectorAll("[data-block-plateau]").length).toBe(1);
-		expect(paintAlphaOf(svg.querySelector("[data-block-plateau]"))).toBeCloseTo(HOT_ALPHA, 9);
+	it("puts every ribbon path in the hot paint group, with no body shape", () => {
+		expect(svg.querySelectorAll("[data-block-plateau]").length).toBe(0);
+		for (const node of [...svg.querySelectorAll("[data-ribbon]")]) {
+			expect(paintAlphaOf(node)).toBeCloseTo(HOT_ALPHA, 9);
+		}
 	});
 
 	it("needs no cut: the hot block is the colour's ONLY group", () => {
@@ -210,7 +183,9 @@ describe("no hover paints nothing hot and needs no cut", () => {
 		expect(svg.querySelectorAll("[data-paint-cuts] mask").length).toBe(0);
 	});
 
-	it("keeps the body standing", () => {
-		expect(paintAlphaOf(svg.querySelector("[data-block-plateau]"))).toBeCloseTo(FILL_ALPHA, 9);
+	it("keeps every ribbon standing", () => {
+		for (const node of [...svg.querySelectorAll("[data-ribbon]")]) {
+			expect(paintAlphaOf(node)).toBeCloseTo(FILL_ALPHA, 9);
+		}
 	});
 });

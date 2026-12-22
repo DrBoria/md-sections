@@ -39,21 +39,20 @@ const COUNT_KINDS = [
 	{ key: "trash", label: "trash", tone: "mute" },
 ];
 
-/** The tiers of the findings in one folder and below it, counted from the run's own findings. */
+/** The findings in one folder and below it, counted from the run's own findings.
+ *  A finding carries the one severity, so only its count is tallied. */
 const tierCountsOf = (
 	node: FolderNode,
 	findingsById: ReadonlyMap<string, ReportFinding>,
-): { error: number; warning: number } => {
-	const counts = { error: 0, warning: 0 };
+): { error: number } => {
+	const counts = { error: 0 };
 	for (const id of node.findings) {
 		const finding = findingsById.get(id);
 		if (finding?.tier === "error") counts.error += 1;
-		else if (finding?.tier === "warning") counts.warning += 1;
 	}
 	for (const child of node.children) {
 		const below = tierCountsOf(child, findingsById);
 		counts.error += below.error;
-		counts.warning += below.warning;
 	}
 
 	return counts;
@@ -162,7 +161,6 @@ export const FolderBrowser = ({
 					"data-count-group": node.counts.group ?? 0,
 					"data-count-partial": node.counts.partial ?? 0,
 					"data-error": tiers.error,
-					"data-warning": tiers.warning,
 					"data-open": active ? "true" : "false",
 				};
 			}}

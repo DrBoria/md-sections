@@ -13,7 +13,6 @@ import type { MeasuredRibbon, Ribbon } from "@md-code/sections/default/data-disp
 import type { Column } from "@md-code/sections/default/data-display/CodeDiff/columns/types";
 import type { Box } from "@md-code/sections/default/data-display/CodeDiff/rows/types";
 import type { AnchorLookup } from "@md-code/sections/default/data-display/CodeDiff/surface/types";
-import { codeBoard } from "@md-code/styles/themes";
 
 // ── ONE COLOUR, ONE ALPHA ──────────────────────────────────────────────────
 // Every block of one colour paints inside ONE compositing group; the theme's
@@ -25,9 +24,6 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const ROW = 18;
 /** A row box's painted height (the inter-line gap keeps the last 2px free). */
 const ROW_BODY = ROW - 2;
-/** The plateau spans the middle 60% of the corridor: 120..180 here. */
-const PLATEAU_X1 = 120;
-const PLATEAU_X2 = 180;
 const CORRIDOR_LEFT = 100;
 const CORRIDOR_RIGHT = 200;
 const FILL = "rgba(255, 107, 107, 0.16)";
@@ -120,10 +116,9 @@ const committing = (count: number, hotRibbon: string | null, hotBlock: string | 
 	const svg = document.createElementNS(SVG_NS, "svg");
 	commitScene({
 		svg,
-		layers: { hints: null, blocks: null, captions: null },
+		layers: { hints: null, blocks: null },
 		scene: sceneOf(ctx),
 		ctx,
-		theme: codeBoard,
 	});
 	return { svg, placed };
 };
@@ -133,7 +128,7 @@ const alphaOf = (node: Element | null): number => Number(node?.getAttribute("opa
 
 describe("a block is ONE compositing group with ONE alpha", () => {
 	const UNITS = 6;
-	const { svg, placed } = committing(UNITS, null);
+	const { svg } = committing(UNITS, null);
 
 	it("commits exactly one block group inside ONE colour group", () => {
 		expect(svg.querySelectorAll("[data-block]").length).toBe(1);
@@ -145,32 +140,22 @@ describe("a block is ONE compositing group with ONE alpha", () => {
 		expect(alphaOf(svg.querySelector("[data-paint]"))).toBeCloseTo(FILL_ALPHA, 9);
 	});
 
-	it("holds ONE body and one group per member", () => {
+	it("holds one group per member and NO body shape", () => {
 		const block = svg.querySelector("[data-block]");
-		expect(block?.querySelectorAll("[data-block-plateau]").length).toBe(1);
+		expect(block?.querySelectorAll("[data-block-plateau]").length).toBe(0);
+		expect(svg.querySelectorAll("[data-block-plateau]").length).toBe(0);
 		expect(block?.querySelectorAll("[data-ribbon]").length).toBe(UNITS);
 	});
 
 	it("paints every path in the BARE colour (no alpha, no fourth channel)", () => {
 		const paths = [...svg.querySelectorAll("[data-block] path")];
-		expect(paths.length).toBe(UNITS + 1);
+		expect(paths.length).toBe(UNITS);
 		for (const path of paths) {
 			const fill = path.getAttribute("fill") ?? "";
 			expect(fill).toBe(BARE_COLOUR);
 			expect(fill.startsWith("rgb(")).toBe(true);
 			expect(fill).not.toContain("rgba");
 		}
-	});
-
-	it("keeps the plateau body's own extent and member chain", () => {
-		const plateau = placed[0]?.shape.plateau;
-		expect(plateau).not.toBeNull();
-		if (plateau === null || plateau === undefined) return;
-		const body = svg.querySelector("[data-block-plateau]");
-		expect(body?.getAttribute("data-ribbon-members")).toBe(placed.map((entry) => entry.ribbon.id).join(" "));
-		expect(body?.getAttribute("d")).toBe(
-			`M ${PLATEAU_X1} ${plateau.top} L ${PLATEAU_X2} ${plateau.top} L ${PLATEAU_X2} ${plateau.bottom} L ${PLATEAU_X1} ${plateau.bottom} Z`,
-		);
 	});
 
 	it("leaves the standing alpha alone on a unit's own group", () => {
@@ -182,21 +167,21 @@ describe("a unit hover lights ONE unit, not its block", () => {
 	const HOT_ID = "x3";
 	const { svg } = committing(6, HOT_ID, null);
 
-	it("splits the colour into a standing group and a ONE-unit hot one (body + sleeve)", () => {
+	it("splits the colour into a standing group and a ONE-unit hot one (one full strip)", () => {
 		const groups = [...svg.querySelectorAll("[data-paint]")];
 		expect(groups.map(alphaOf).sort((a, b) => a - b)).toEqual([FILL_ALPHA, HOT_ALPHA]);
-		expect(groups.find((group) => alphaOf(group) === HOT_ALPHA)?.querySelectorAll("path").length).toBe(2);
+		expect(groups.find((group) => alphaOf(group) === HOT_ALPHA)?.querySelectorAll("path").length).toBe(1);
 	});
 
-	it("marks ONLY the hot unit, and the body burns with it (the chain is whole)", () => {
+	it("marks ONLY the hot unit, whose whole strip burns in the hot alpha", () => {
 		const hot = [...svg.querySelectorAll('[data-ribbon][data-hot="true"]')].map((group) =>
 			group.getAttribute("data-ribbon"),
 		);
 		expect(hot).toEqual([HOT_ID]);
 		expect(svg.querySelectorAll("[data-unit-hot]").length).toBe(1);
-		const bodies = [...svg.querySelectorAll("[data-block-plateau]")];
-		expect(bodies.length).toBe(1);
-		for (const body of bodies) expect(alphaOf(body.closest("[data-paint]"))).toBeCloseTo(HOT_ALPHA, 9);
+		expect(svg.querySelectorAll("[data-block-plateau]").length).toBe(0);
+		const node = svg.querySelector('[data-ribbon][data-hot="true"]');
+		expect(alphaOf(node?.closest("[data-paint]") ?? null)).toBeCloseTo(HOT_ALPHA, 9);
 	});
 });
 
@@ -208,8 +193,8 @@ describe("a block of ONE unit is a block too", () => {
 		expect(alphaOf(svg.querySelector("[data-paint]"))).toBeCloseTo(FILL_ALPHA, 9);
 	});
 
-	it("holds one body and one unit", () => {
-		expect(svg.querySelectorAll("[data-block-plateau]").length).toBe(1);
+	it("holds one unit and no body", () => {
+		expect(svg.querySelectorAll("[data-block-plateau]").length).toBe(0);
 		expect(svg.querySelectorAll("[data-ribbon]").length).toBe(1);
 	});
 });

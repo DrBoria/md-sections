@@ -97,6 +97,7 @@ export const PairBrowser = ({
 			label: signal.label,
 			what: signal.what,
 			status: signal.key,
+			middle: signal.middle,
 		}));
 	const pairs = useMemo(() => new Map(data.pairs.map((pair) => [pair.findingId, pair])), [data.pairs]);
 	const groups = useMemo(() => {

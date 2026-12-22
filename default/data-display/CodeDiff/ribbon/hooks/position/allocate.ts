@@ -69,8 +69,8 @@ const allocate = (lanes: readonly Lane[], ctx: AllocContext): void => {
 			a.natural.top - b.natural.top ||
 			a.natural.bottom - b.natural.bottom,
 	);
-	// GROUPING runs BEFORE packing: walls and keys decide the blocks (one plateau,
-	// one caption each); the blocks come back in painting order.
+	// GROUPING runs BEFORE packing: walls and keys decide the blocks (one shared
+	// slot each); the blocks come back in painting order.
 	const grouping: GroupingContext = {
 		keyOf: ctx.keyOf,
 		rowHeight: ctx.rowHeight,
@@ -98,29 +98,31 @@ const allocate = (lanes: readonly Lane[], ctx: AllocContext): void => {
 		hi = Math.min(hi, ctx.bounds.bottom);
 	}
 	// Pack the BUNDLES (one slot each), then hand that slot to every lane of the
-	// bundle. A shared plateau is drawn by each lane's own path, but they all sit
-	// on ONE slot; only a bundle the packer gave a caption slot paints one, and
-	// only its first member carries the text.
+	// bundle: each lane's own strip paints its own path, and all of them share
+	// ONE slot band.
 	const pseudo: Lane[] = bundles.map((bundle, at) => ({ at, natural: ideal[at] ?? bundle.natural }));
-	const { tops, ts, caption } = pack(pseudo, Math.min(lo, hi), Math.max(lo, hi));
+	const bandLo = Math.min(lo, hi);
+	const bandHi = Math.max(lo, hi);
+	const { tops, ts } = pack(pseudo, bandLo, bandHi);
 	bundles.forEach((bundle, i) => {
-		const thickness = ts[i] ?? bundle.natural.thickness;
-		const top = tops[i] ?? bundle.natural.center - thickness / 2;
-		const slot: Slot = { top, bottom: top + thickness };
+		const rawTop = tops[i] ?? bundle.natural.center - bundle.natural.thickness / 2;
+		const top = Math.max(bandLo, Math.min(rawTop, bandHi));
+		const wanted = ts[i] ?? bundle.natural.thickness;
+		// Clamp the bottom to the band explicitly: a float sum must never push a
+		// slot 1e-13 past `hi` and break the `[lo, hi]` invariant.
+		const bottom = Math.min(bandHi, top + Math.max(0, wanted));
+		const thickness = bottom - top;
+		const slot: Slot = { top, bottom };
 		const slotCentre = top + thickness / 2;
-		bundle.lanes.forEach((lane, member) => {
+		bundle.lanes.forEach((lane) => {
 			const entry = ctx.measured[lane.at];
 			if (entry === undefined) return;
 			const shift = slotCentre - lane.natural.center;
-			// ONE FLAT PLATEAU: every member is measured at the ABSOLUTE slot centre,
-			// so all of them share one `nodeY` and one `half` — a single band, never a
-			// fan. `shift` stays the lane's factual displacement for consumers.
+			// ONE SHARED BAND: every member is measured at the ABSOLUTE slot centre,
+			// so all of them share one `nodeY` and one `half`. `shift` stays the
+			// lane's factual displacement for consumers.
 			const unchanged = thickness === lane.natural.thickness && slotCentre === lane.natural.center;
-			const settled = unchanged ? entry.shape : (ctx.measure(entry.ribbon, 0, thickness, slotCentre) ?? entry.shape);
-			// ONE CAPTION PER CAPTIONED BLOCK: the packer's caption set decides
-			// readability; a degraded (thin) block paints no text at all.
-			const keep = caption.has(i) && member === 0;
-			const shape = keep || settled.caption === null ? settled : { ...settled, caption: null };
+			const shape = unchanged ? entry.shape : (ctx.measure(entry.ribbon, 0, thickness, slotCentre) ?? entry.shape);
 			ctx.out[lane.at] = { ribbon: entry.ribbon, shape, shift, slot };
 		});
 	});

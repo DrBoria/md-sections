@@ -131,12 +131,13 @@ const itemOf = (entry: string): GroupItem | null => {
 	};
 };
 
-/** `Control flow` → `controlFlow`: the tab id a category label stands for. */
+/** `Control flow` → `control-flow`: the tab id a category label stands for. */
 const categoryId = (label: string): string =>
 	label
+		.trim()
+		.toLowerCase()
 		.split(/\s+/u)
-		.map((word, at) => (at === 0 ? word.toLowerCase() : `${word.charAt(0).toUpperCase()}${word.slice(1).toLowerCase()}`))
-		.join("");
+		.join("-");
 
 /**
  * A group message, taken apart:

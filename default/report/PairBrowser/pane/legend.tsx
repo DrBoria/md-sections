@@ -2,8 +2,8 @@ import { fixed } from "@md-code/utils/format";
 import React from "react";
 
 import { Dot, LegendLine, LegendRow, NoteRight } from "@md-code/sections/default/report/PairBrowser/styles";
-import type { ReportPairNames } from "@md-code/sections/default/report/model/lanes/types";
-import { LANE_WORDS } from "@md-code/sections/default/report/model/lanes/words";
+import type { ReportNameSite, ReportPairNames } from "@md-code/sections/default/report/model/lanes/types";
+import { LANE_WORDS, laneCaption, stateOfShare } from "@md-code/sections/default/report/model/lanes/words";
 import type { ReportPair } from "@md-code/sections/default/report/model/types";
 
 // ── WHAT THE BOARD'S TONES MEAN ─────────────────────────────────────────────
@@ -25,10 +25,13 @@ export interface PairNote {
 }
 
 /** The line a signature pair adds when its analysis names the sites on both sides. */
-const evidenceOf = (names: ReportPairNames, words: readonly string[]): React.ReactNode => (
-	<LegendLine $ink title="names both sides declare">
-		names {fixed(names.score ?? Number.NaN)}
-		{words.length > 0 ? ` (${words.join(" + ")})` : ""} · {names.common?.length ?? 0} declared by both
+const evidenceOf = (
+	names: ReportPairNames,
+	leftName: string,
+	rightName: string,
+): React.ReactNode => (
+	<LegendLine $ink title="the names the two sides declare">
+		{laneCaption("declared name", leftName, rightName, stateOfShare(names.score))}
 	</LegendLine>
 );
 
@@ -73,7 +76,7 @@ export const PairLegend = ({
 	const finiteScore = score !== undefined && Number.isFinite(score) ? score : undefined;
 	const finiteWeight = weight !== undefined && Number.isFinite(weight) ? weight : undefined;
 	const product = finiteScore === undefined || finiteWeight === undefined ? undefined : finiteScore * finiteWeight;
-	const words = names?.words?.common ?? [];
+	const siteNameOf = (sites?: readonly ReportNameSite[]): string => sites?.[0]?.name ?? "";
 	const evidence =
 		mode !== "signature"
 			? null
@@ -81,7 +84,11 @@ export const PairLegend = ({
 				? noteLineOf(note)
 				: names === null
 					? null
-					: evidenceOf(names, words);
+					: evidenceOf(
+							names,
+							siteNameOf(names.sites?.left) || (pair?.left?.name ?? ""),
+							siteNameOf(names.sites?.right) || (pair?.right?.name ?? ""),
+						);
 
 	return (
 		<LegendRow

@@ -52,7 +52,6 @@ const BoardInner = (): ReactElement => {
 		columns,
 		ribbons,
 		tone,
-		theme,
 		rowHeight: config.rowHeight,
 		bandGap: config.bandGap,
 		hotRibbon: focus.hotRibbon,
@@ -117,9 +116,10 @@ const BoardInner = (): ReactElement => {
 						const el = elementOf(e.target);
 						const r = el === null ? null : ribbonAt(el, ribbons);
 						if (el === null || r === null) return;
-						// THE LAW: a body/caption names a WHOLE block (the block channel); a
-						// sleeve names that ONE unit (the unit channel). The channels never
-						// mix, so a block hover can never resolve to "its first member".
+						// THE LAW: a block membership element names a WHOLE block (the block
+						// channel); a ribbon strip names that ONE unit (the unit channel).
+						// The channels never mix, so a block hover can never resolve to "its
+						// first member".
 						if (hoverSourceOf(el) === "block") {
 							focus.setHoverBlock(r.id);
 							focus.setHoverRibbon(null);

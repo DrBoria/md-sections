@@ -1,4 +1,3 @@
-import type { RibbonTextAnchor } from "@md-code/sections/default/data-display/CodeDiff/ribbon/types";
 import type { MarkRow } from "./types";
 import { cellText } from "./text";
 // `\b` in a JS regex is ASCII-word based (`\w` = [A-Za-z0-9_]): a boundary holds at
@@ -24,8 +23,14 @@ export const rangeOf = (text: string, name: string): { from: number; to: number 
 	return null;
 };
 
-/** A located range: an anchor's text coordinates, before its column is known. */
-export type Located = Pick<RibbonTextAnchor, "line" | "from" | "to">;
+/** A located row range: the line the data named, plus its exact span when the
+ *  data carried one. A line-only location has no `from`/`to` — no word is ever
+ *  looked up in the text to invent one. */
+export interface Located {
+	readonly line: string;
+	readonly from?: number;
+	readonly to?: number;
+}
 
 export interface LocateArgs {
 	readonly rows: readonly MarkRow[];
@@ -33,59 +38,62 @@ export interface LocateArgs {
 	readonly name: string;
 	readonly predicate?: (text: string) => boolean;
 	readonly line?: number;
-	/** Exact span on `line`, when the caller already resolved it upstream. Both
-	 *  must be present for the span to be honoured; an invalid span falls back
-	 *  to the name search. */
+	/** Exact span on `line`, when the caller already resolved it upstream. When a
+	 *  span is given, it is honoured (clamped to the line's end) and the text is
+	 *  NEVER searched for the name. */
 	readonly from?: number;
 	readonly to?: number;
 }
 
-/** The caller's explicit span, validated against the cell's text. A span is
- *  usable when `0 <= from < to <= text.length`; anything else is no span. */
+/** The caller's explicit span, clamped to the cell's text. A span past the
+ *  line's end (a multi-line element) paints from `from` to the line's end.
+ *  Null when no usable `from` was given — never a search. */
 const explicitSpan = (args: LocateArgs, text: string, line: string): Located | null => {
 	const { from, to } = args;
-	if (from === undefined || to === undefined) return null;
-	if (!Number.isInteger(from) || !Number.isInteger(to)) return null;
-	if (from < 0 || from >= to || to > text.length) return null;
-	return { line, from, to };
+	if (from === undefined || !Number.isInteger(from) || from < 0 || from >= text.length) return null;
+	const end = to === undefined || !Number.isInteger(to) ? text.length : Math.min(to, text.length);
+	if (end <= from) return null;
+
+	return { line, from, to: end };
 };
 
-/** The range a name occupies in ONE row's cell, if the row admits it. An
- *  explicit caller span WINS (the caller already knows where the value sits);
- *  only when it is absent (or invalid) do we search the name in the text. */
+/** The row range in ONE row's cell. An explicit span WINS and is never replaced
+ *  by a name search; when the data names only a line, the row IS that line and
+ *  no word range is invented; only an end that names neither a span nor a line
+ *  falls back to searching the cell text for its name. */
 const locatedIn = (row: MarkRow, args: LocateArgs): Located | null => {
 	const cell = row.cells[args.column];
 	if (!cell || cell.no == null) return null;
 	const text = cellText(cell);
 	if (args.predicate && !args.predicate(text)) return null;
 	const line = String(cell.no);
-	if (args.from !== undefined && args.to !== undefined) {
+	const asked = args.line == null ? null : String(args.line);
+	if (args.from !== undefined || args.to !== undefined) {
 		// A span belongs to the line it was resolved on; other rows cannot use it.
-		if (args.line != null && line !== String(args.line)) return null;
-		const span = explicitSpan(args, text, line);
-		if (span !== null) return span;
+		if (asked !== null && line !== asked) return null;
+		return explicitSpan(args, text, line);
 	}
+	if (asked !== null) return line === asked ? { line } : null;
 	const range = rangeOf(text, args.name);
-	if (!range) return null;
-	return { line, from: range.from, to: range.to };
+	return range === null ? null : { line, from: range.from, to: range.to };
 };
 
-/** The range a name occupies in one column's rows; the asked line wins. */
+/** The row (and span, when the data named one) in one column's rows; the asked
+ *  line wins, and a line-only end never searches the text. */
 export const locate = (args: LocateArgs): Located | null => {
-	let fallback: Located | null = null;
 	const visit = (list: readonly MarkRow[]): Located | null => {
 		for (const row of list) {
 			if (row.type === "fold") {
 				const nested = row.rows ? visit(row.rows) : null;
-				if (nested) return nested;
+				if (nested !== null) return nested;
 				continue;
 			}
 			const found = locatedIn(row, args);
-			if (found === null) continue;
-			if (args.line != null && found.line === String(args.line)) return found;
-			fallback ??= found;
+			if (found !== null) return found;
 		}
+
 		return null;
 	};
-	return visit(args.rows) ?? fallback;
+
+	return visit(args.rows);
 };

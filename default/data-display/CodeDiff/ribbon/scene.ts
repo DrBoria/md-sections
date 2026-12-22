@@ -29,8 +29,7 @@ export interface PaintedExtent {
 	readonly bottom: number;
 }
 
-/** The painted extent: the row band UNION every lane's allocated slot (which
- *  already contains its caption glyph band) and every caption baseline. Slots
+/** The painted extent: the row band UNION every lane's allocated slot. Slots
  *  live inside the row band, so this never exceeds the rows' own extent. */
 const extentOf = (measured: readonly Positioned[], rowBoxes: readonly Box[]): PaintedExtent | null => {
 	let top = Infinity;
@@ -42,7 +41,6 @@ const extentOf = (measured: readonly Positioned[], rowBoxes: readonly Box[]): Pa
 	for (const lane of measured) {
 		if (lane.slot.top < top) top = lane.slot.top;
 		if (lane.slot.bottom > bottom) bottom = lane.slot.bottom;
-		if (lane.shape.caption !== null && lane.shape.caption.y > bottom) bottom = lane.shape.caption.y;
 	}
 	return Number.isFinite(top) && Number.isFinite(bottom) ? { top, bottom } : null;
 };
@@ -100,9 +98,9 @@ const placeAll = (ctx: RibbonContext): Positioned[] => {
 	// row of the code — never the column pane (that is the whole scrollable area).
 	// Slots may not escape this band (a crowded corridor SHRINKS).
 	const bounds = boardBounds(ctx.rowBoxes);
-	// ONE LANE, ONE SLOT: crowded corridors pack a lane's plateau (and its
-	// caption) into a bounded band between rows; ends never leave their rows.
-	// A block's members all receive the SAME absolute plateau (its slot centre).
+	// ONE LANE, ONE SLOT: crowded corridors pack a lane's band into a bounded
+	// slot between rows; ends never leave their rows. A block's members all
+	// receive the SAME absolute slot centre.
 	return positionRibbons(
 		natural,
 		(ribbon, shift, thickness, plateau) =>

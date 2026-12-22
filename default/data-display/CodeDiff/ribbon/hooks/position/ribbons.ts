@@ -35,7 +35,7 @@ export const positionRibbons = (
 		shift: 0,
 		slot: slotOf(entry.shape.natural),
 	}));
-	// THE GROUPING KEY: the FULL caption text (percent suffix included) + tone.
+	// THE GROUPING KEY: the FULL label text (percent suffix included) + tone.
 	const keyOf: GroupingKeyOf = (at) => {
 		const entry = measured[at];
 		const label = entry?.ribbon.label ?? null;

@@ -5,8 +5,8 @@ import { RIBBON } from "@md-code/sections/default/data-display/CodeDiff/constant
  * ── GROUPING: ONE LAW, NO MODES ────────────────────────────────────────────
  *
  * A block is pure visual sugar: several units of ONE corridor that share a
- * grouping key paint ONE flat plateau and ONE caption. Every unit still paints
- * its own path to its own rows — grouping never touches ends, ids or anchors.
+ * grouping key share ONE slot band. Every unit still paints its own path to
+ * its own rows — grouping never touches ends, ids or anchors.
  *
  * THE LAW:
  *   1. WALL. Take EVERY real row interval of EVERY unit of the corridor (both
@@ -15,8 +15,9 @@ import { RIBBON } from "@md-code/sections/default/data-display/CodeDiff/constant
  *      uncovered by fewer than `RIBBON.WallGapRows` rows. A fold button takes
  *      ONE row of screen space whatever it hides, so a fold hiding `count`
  *      rows adds `count - 1` uncovered rows to that gap.
- *   2. KEY. `label + tone` (the same key the caption uses). A unit with no
- *      label has NO key and never groups.
+ *   2. KEY. The SET OF ENDS (`column:rows` per non-gap end) + tone. Two units
+ *      group only when they cover exactly the same rows on every column and
+ *      share the tone; a unit with no non-gap end has NO key and never groups.
  *   3. BLOCK. All units of one wall with one key. Blocks are ordered by the
  *      top of their topmost unit, ties by the unit's input index.
  */
@@ -71,9 +72,9 @@ export interface WallBounds {
 }
 
 /**
- * ONE shared plateau for two naturals: height = the union of their REAL rows
+ * ONE shared band for two naturals: height = the union of their REAL rows
  * (no headroom inside; the packer adds headroom outside). `center` is that
- * union midpoint, so the caption lands in the middle of the rows covered.
+ * union midpoint, so the band sits centred on the rows covered.
  */
 export const unionNatural = (a: RibbonNatural, b: RibbonNatural): RibbonNatural => {
 	const spans = [...a.spans, ...b.spans];

@@ -12,17 +12,14 @@ import type { Column } from "@md-code/sections/default/data-display/CodeDiff/col
 import type { Ribbon } from "@md-code/sections/default/data-display/CodeDiff/ribbon/types";
 import type { Box } from "@md-code/sections/default/data-display/CodeDiff/rows/types";
 import type { AnchorLookup } from "@md-code/sections/default/data-display/CodeDiff/surface/types";
-import { codeBoard } from "@md-code/styles/themes";
 
 // REGRESSIONS for the unified ribbon geometry:
 //  (a) a one-ended ribbon gets a synthetic thin gap end, a non-null box and a
 //      slot — it is no longer skipped by the slot allocator;
-//  (b) its path is the SAME waist curve as a two-ended ribbon;
-//  (c) a caption wider than the corridor is truncated with "…" and keeps the
-//      full text as a title;
+//  (b) its path is the SAME smooth corridor curve as a two-ended ribbon;
 //  (d) slot allocation reserves the WHOLE swept extent, so lanes whose waists
 //      were separated but whose cubic runs crossed don't overlap;
-//  (e) captions commit AFTER every ribbon path (separate top layer).
+//  (e) the commit paints no caption layer: a ribbon is only its strip.
 
 const ROW = 18;
 const box = (top: number, left = 0, right = 100): Box => ({ top, bottom: top + ROW - 2, left, right });
@@ -115,7 +112,7 @@ describe("(a) one-ended ribbon is measured by the SAME pipeline", () => {
 	});
 });
 
-describe("(b) one-ended path uses the same waist curve as a two-ended one", () => {
+describe("(b) one-ended path uses the same smooth corridor curve as a two-ended one", () => {
 	const twoEnded: Ribbon = {
 		id: "two",
 		ends: [
@@ -132,50 +129,19 @@ describe("(b) one-ended path uses the same waist curve as a two-ended one", () =
 	};
 	const lookup = lookupOf({ "0": { "1": 0 }, "1": { "1": 0, "2": 1 } });
 
-	it("emits one closed path with the same cubic waist structure", () => {
+	it("emits one closed path with the same cubic corridor structure", () => {
 		const a = measure(twoEnded, lookup)?.connectors[0]?.path ?? "";
 		const b = measure(gapEnded, lookup)?.connectors[0]?.path ?? "";
 		expect(pathShape(b)).toEqual(pathShape(a));
-		expect(pathShape(b)).toEqual({ moves: 1, curves: 4, closes: 1 });
+		expect(pathShape(b)).toEqual({ moves: 1, curves: 2, closes: 1 });
 	});
 
-	it("the synthetic end tapers to the thin end via the existing waistPath", () => {
+	it("the synthetic end tapers to the thin strip", () => {
 		const shape = measure(gapEnded, lookup);
 		expect(shape?.label).toBeNull();
-		// The waist half is positive (a real plateau), not the 1px hairline.
+		// The band is positive (a real thin strip), not the 1px hairline.
 		expect(shape?.box).not.toBeNull();
 		expect((shape?.box?.bottom ?? 0) - (shape?.box?.top ?? 0)).toBeGreaterThanOrEqual(4);
-	});
-});
-
-describe("(c) captions are clamped to the corridor", () => {
-	const label = "x".repeat(60); // 60 chars ≈ 360px in a 100px corridor
-	const ribbon: Ribbon = {
-		id: "cap",
-		label,
-		ends: [
-			{ column: "0", rows: ["1"] },
-			{ column: "1", rows: ["1"] },
-		],
-	};
-	const lookup = lookupOf({ "0": { "1": 0 }, "1": { "1": 0 } });
-
-	it("truncates an over-wide label with … and keeps the full text as a title", () => {
-		const shape = measure(ribbon, lookup);
-		const caption = shape?.caption;
-		expect(caption).not.toBeNull();
-		// The corridor is ax..bx = 100..200 → 100px wide.
-		expect(caption?.maxWidth).toBe(100);
-		expect(caption?.text.endsWith("…")).toBe(true);
-		expect((caption?.text ?? "").length * 6).toBeLessThanOrEqual(100);
-		expect(caption?.title).toBe(label);
-	});
-
-	it("leaves a short label intact with no title", () => {
-		const short: Ribbon = { ...ribbon, id: "short", label: "dup" };
-		const caption = measure(short, lookup)?.caption;
-		expect(caption?.text).toBe("dup");
-		expect(caption?.title).toBeUndefined();
 	});
 });
 
@@ -295,7 +261,7 @@ describe("(g) a lone member hugs the opposite block via the placed map", () => {
 	});
 });
 
-describe("(e) captions commit after all ribbon paths", () => {
+describe("(e) the commit paints no caption layer: a ribbon is only its strip", () => {
 	const colour = { fill: "rgba(1,2,3,0.2)", hot: "rgba(1,2,3,0.4)" };
 	const tone: ToneApi = {
 		toneOf: () => "duplicate",
@@ -329,21 +295,19 @@ describe("(e) captions commit after all ribbon paths", () => {
 		foldsOf: () => [],
 	};
 
-	it("a separate caption layer is the LAST child of the SVG", () => {
+	it("commits hints and blocks only — no caption text anywhere", () => {
 		const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
 		const scene: Scene = sceneOf(ctx);
 		const layers = commitScene({
 			svg,
-			layers: { hints: null, blocks: null, captions: null },
+			layers: { hints: null, blocks: null },
 			scene,
 			ctx,
-			theme: codeBoard,
 		});
-		expect(svg.lastElementChild).toBe(layers.captions);
-		expect(layers.captions.contains(layers.blocks)).toBe(false);
-		expect(layers.captions.querySelectorAll("[data-caption]").length).toBe(1);
-		// The blocks layer is between hints (first) and captions (last).
-		const order = [...svg.children];
-		expect(order.indexOf(layers.blocks)).toBeLessThan(order.indexOf(layers.captions));
+		expect(svg.lastElementChild).toBe(layers.blocks);
+		expect(svg.querySelectorAll("[data-caption]").length).toBe(0);
+		expect(svg.querySelectorAll("text").length).toBe(0);
+		expect(svg.querySelectorAll("title").length).toBe(0);
+		expect(layers.blocks.querySelectorAll("[data-ribbon]").length).toBe(1);
 	});
 });

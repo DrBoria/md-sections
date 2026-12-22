@@ -14,8 +14,8 @@ import type { RibbonNatural } from "@md-code/sections/default/data-display/CodeD
 // units, both columns, one vertical axis) whose neighbours leave fewer than
 // RIBBON.WallGapRows uncovered rows between them; a fold hiding `count` rows
 // adds `count - 1` uncovered rows beyond the one row its button takes. The key
-// is the FULL caption (percent suffix included) + tone; an unlabeled unit never
-// groups. No windows, no reordering, no cap.
+// is supplied by the caller (positionRibbons builds it from the set of ends and
+// the tone); a null key never groups. No windows, no reordering, no cap.
 
 const H = 14;
 /** A row box ends this many px above the next row's top (the inter-line gap). */
@@ -121,7 +121,7 @@ describe("groupBlocks: uncovered rows decide the wall", () => {
 	});
 });
 
-describe("groupBlocks: the key is label + tone, and null never groups", () => {
+describe("groupBlocks: blocks split by the key, and null never groups", () => {
 	it("keeps different percent suffixes apart", () => {
 		const lanes = [lane(0, [0]), lane(1, [1])];
 		const blocks = groupBlocks(lanes, ctxOf(lanes, ["label · 50%\u0000duplicate", "label · 80%\u0000duplicate"]));

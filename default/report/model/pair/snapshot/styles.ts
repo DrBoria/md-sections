@@ -15,12 +15,10 @@ import {
 	codeRowsOf,
 	matchColumnOf,
 	pushMark,
-	twinsOf,
-	wordRangeOf,
 } from "@md-code/sections/default/report/model/pair/snapshot/rows";
 import type { MarksByLine } from "@md-code/sections/default/report/model/pair/snapshot/rows";
 import { matchRows } from "@md-code/sections/default/report/model/pair/snapshot/match";
-import { captionOf } from "@md-code/sections/default/report/model/lanes/words";
+import { reasonOf } from "@md-code/sections/default/report/model/lanes/words";
 import type { SnapshotBoard } from "@md-code/sections/default/report/model/pair/snapshot/board";
 import type { SnapshotLane, SnapshotMark } from "@md-code/sections/default/report/model/pair/snapshot/lanes";
 
@@ -72,42 +70,30 @@ export const buildStylesBoard = (
 	const marksByLine: MarksByLine = new Map();
 
 	pairs.forEach((nodePair, index) => {
-		// The CSS of the matched nodes, over the properties that matter for their role.
 		const cmp = compareCss(nodePair.left.tag, nodePair.left.css, nodePair.right.tag, nodePair.right.css);
 		const nodeLabel = nodePair.left.tag ?? "";
 		const rightLabel = nodePair.right.tag ?? "";
 
-		// A header row per node, then one row per relevant property. The header EXPLAINS
-		// itself: `div · no styles` when nothing was resolved for this role, otherwise
-		// the tag and how its properties ended. The header is the PARENT of its block,
-		// indented to the node's own depth.
 		const leftHeader = `sh${index}l`;
 		const rightHeader = `sh${index}r`;
 		const leftText = cmp.total === 0 ? `${nodeLabel} · no styles` : nodeLabel;
 		const rightText = cmp.total === 0 ? `${rightLabel} · no styles` : rightLabel;
 		const midText =
-			cmp.total === 0 ? leftText : captionOf(nodeLabel, cmp.same === cmp.total ? "same" : "differs");
+			cmp.total === 0
+				? reasonOf(nodeLabel, rightLabel, "match", 1)
+				: reasonOf(nodeLabel, rightLabel, "match", cmp.same === cmp.total ? 1 : cmp.score);
 		const nodeDepth = nodePair.left.depth ?? 0;
 		const at = { line: nodePair.left.line, indent: nodeDepth, blockParent: true };
 		styleLeft.push({ id: leftHeader, text: leftText, ...at, label: nodeLabel });
 		styleRight.push({ id: rightHeader, text: rightText, ...at, line: nodePair.right.line, label: rightLabel });
 		matchItems.push({ id: `sm${index}`, text: midText, ...at, label: nodeLabel });
 
-		// THE HEADER LANE names ONLY the header rows — never the property rows: listing
-		// them here made the geometry merge adjacent rows into one wide band.
 		const ends = [
 			{ column: "1", items: [leftHeader] },
 			{ column: "2", items: [`sm${index}`] },
 			{ column: "3", items: [rightHeader] },
 		];
 		const marks: SnapshotMark[] = [];
-		const [leftSnapMark, midMark, rightSnapMark] = [leftText, midText, rightText].map((text) =>
-			wordRangeOf(text, text === rightText ? rightLabel : nodeLabel),
-		);
-		if (leftSnapMark) marks.push({ column: "1", line: leftHeader, ...leftSnapMark });
-		if (midMark) marks.push({ column: "2", line: `sm${index}`, ...midMark });
-		if (rightSnapMark) marks.push({ column: "3", line: rightHeader, ...rightSnapMark });
-		twinsOf(marks, "1", "3");
 
 		const leftCode = codeMark(rows, 0, nodePair.left);
 		const rightCode = codeMark(rows, 1, nodePair.right);
@@ -116,41 +102,19 @@ export const buildStylesBoard = (
 			const leftId = `sp${index}l${position}`;
 			const rightId = `sp${index}r${position}`;
 			const midId = `spm${index}p${position}`;
-			// THE COLOR MODEL: a property on BOTH sides is a duplicate — equal values ended
-			// `same`, different values ended `differs`, red. A one-sided property is unique
-			// (green stub): the absent side's row leaves the lane.
 			const shared = row.left !== null && row.right !== null;
 			const leftLine = valueText(row.prop, row.left);
 			const rightLine = valueText(row.prop, row.right);
-			// The mid caption states how the property ended: `same`, `differs`, or — when
-			// only one side carries it — `one side only`.
-			const midLine = captionOf(row.prop, !shared ? "oneSided" : row.same ? "same" : "differs");
-			// A property is indented under its header; its OWN lane carries the comparison.
+			const midLine = reasonOf(row.left ?? "", row.right ?? "", row.same ? "match" : "mismatch");
 			const sub = { line: nodePair.left.line, indent: nodeDepth + 1, label: row.prop };
 			styleLeft.push({ id: leftId, text: leftLine, ...sub });
 			styleRight.push({ id: rightId, text: rightLine, ...sub, line: nodePair.right.line });
 			matchItems.push({ id: midId, text: midLine, ...sub });
-			// Each property is its own lane so its ribbon never breaks: the property word
-			// on the left twins with the same word on the right, the center word too.
-			const [leftMark, rightMark, centerMark] = [leftLine, rightLine, midLine].map((text) => wordRangeOf(text, row.prop));
-			const propMarks: SnapshotMark[] = [];
-			if (leftMark) propMarks.push({ column: "1", line: leftId, ...leftMark });
-			if (centerMark) propMarks.push({ column: "2", line: midId, ...centerMark });
-			if (rightMark) propMarks.push({ column: "3", line: rightId, ...rightMark });
-			twinsOf(propMarks, "1", "3");
-			// Every property lane runs along its OWN ROW through all three middle
-			// columns (the absent side shows that row as `prop: —`), so it goes
-			// parallel to the other lanes and never cuts across another row.
 			const propEnds: ReportPairEnd[] = [
 				{ column: "1", items: [leftId] },
 				{ column: "2", items: [midId] },
 				{ column: "3", items: [rightId] },
 			];
-			// A ONE-SIDED property reaches the code on BOTH sides, in an empty line
-			// next to its wrapper: the properties are listed BELOW its node row, so
-			// the empty line is the one below the wrapper's code line. The lane bends
-			// only there, in the corridor before each code column. A two-sided
-			// property is a plain correspondence and gets no empty end.
 			if (!shared) {
 				if (leftCode) propEnds.unshift({ column: "0", items: [], gap: { after: leftCode.line } });
 				if (rightCode) propEnds.push({ column: "4", items: [], gap: { after: rightCode.line } });
@@ -160,7 +124,7 @@ export const buildStylesBoard = (
 				tone: shared ? "same" : "differs",
 				label: null,
 				ends: propEnds,
-				marks: propMarks,
+				marks: [],
 			});
 		});
 

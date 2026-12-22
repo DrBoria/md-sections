@@ -2,7 +2,6 @@ import type { Box } from "@md-code/sections/default/data-display/CodeDiff/rows/t
 import type { Ribbon, RibbonEnd, RibbonSwept } from "@md-code/sections/default/data-display/CodeDiff/ribbon/types";
 import type { AnchorLookup } from "@md-code/sections/default/data-display/CodeDiff/surface/types";
 import { gapYOf } from "@md-code/sections/default/data-display/CodeDiff/ribbon/gap";
-import type { WaistInput } from "@md-code/sections/default/data-display/CodeDiff/ribbon/waist";
 import { RIBBON } from "@md-code/sections/default/data-display/CodeDiff/constants";
 import { round, ADJACENT, GAP_HALF } from "./constants";
 import type { MeasureArgs } from "./connectors";
@@ -169,23 +168,21 @@ const connectorPath = (a: Box, b: Box, edges: { ax: number; bx: number; al: numb
 	].join(" ");
 };
 
-/** The waist inputs for a pair of ends (the corridor the label rides). */
-const waistInputOf = (left: MeasuredEnd, right: MeasuredEnd, ctx: PairContext): WaistInput | null => {
+/** The corridor edges between a pair of neighbouring ends: the two corridor
+ *  sides (`ax`, `bx`) and the two outer column edges (`al`, `br`) the strip
+ *  covers. Every connector is the SAME smooth strip — two ends or N. */
+export interface CorridorEdges {
+	readonly ax: number;
+	readonly bx: number;
+	readonly al: number;
+	readonly br: number;
+}
+
+const corridorEdges = (left: MeasuredEnd, right: MeasuredEnd, ctx: PairContext): CorridorEdges | null => {
 	if (left.box === null || right.box === null) return null;
 	const le = endEdges(left, ctx, "left");
 	const re = endEdges(right, ctx, "right");
-	return {
-		a: left.box,
-		b: right.box,
-		ax: le.corridor,
-		bx: re.corridor,
-		al: le.outer,
-		br: re.outer,
-		thickness: ctx.thickness,
-		shift: ctx.shift,
-		center: ctx.center,
-		...(ctx.plateau === undefined ? {} : { plateau: ctx.plateau }),
-	};
+	return { ax: le.corridor, bx: re.corridor, al: le.outer, br: re.outer };
 };
-export { connectorPath, waistInputOf, measureEnds, sweptOf };
+export { connectorPath, corridorEdges, measureEnds, sweptOf };
 export type { MeasuredEnd, PairContext };

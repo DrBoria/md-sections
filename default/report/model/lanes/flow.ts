@@ -11,7 +11,7 @@
 // zone theme says what they look like (README §3.4/§5).
 
 import type { LaneConnection } from "@md-code/sections/default/report/model/lanes/correspondence";
-import { stepCaption } from "@md-code/sections/default/report/model/lanes/words";
+import { reasonOf } from "@md-code/sections/default/report/model/lanes/words";
 import type { PaintedColumn, PaintedMark } from "@md-code/sections/default/report/model/pair/marks";
 import type { PairRange, ReportFlowStep, ReportPair } from "@md-code/sections/default/report/model/types";
 
@@ -84,8 +84,8 @@ export const flowOf = (pair: ReportPair | null | undefined, chosen: Set<string>,
 	const connections: LaneConnection[] = steps.map((step) => ({
 		id: `flow:${step.id}`,
 		tone: "same",
-		// What the step compares: its sentence and its kind, never a silent arc.
-		label: stepCaption(step.text, step.kind),
+		// No caption in the corridor: the reason lives in the middle column.
+		label: null,
 		ends: [
 			{ column: "0", items: [String(step.left)] },
 			{ column: FLOW_COLUMN, items: [step.id] },
@@ -111,14 +111,22 @@ export const flowOf = (pair: ReportPair | null | undefined, chosen: Set<string>,
 					width: 160,
 					scrollX: "source",
 					scrollY: "source",
-					items: steps.map((step) => ({
-						id: step.id,
-						text: "",
-						segments: [
-							{ text: step.text, ink: ink.text },
-							{ text: ` ${step.kind}`, ink: ink.dim },
-						],
-					})),
+					items: steps.map((step) => {
+						const named = step.leftName !== undefined || step.rightName !== undefined;
+						const reason = named ? reasonOf(step.leftName ?? "", step.rightName ?? "", "match", step.x) : "";
+
+						return {
+							id: step.id,
+							text: "",
+							segments:
+								reason !== ""
+									? [{ text: reason, ink: ink.text }]
+									: [
+											{ text: step.text, ink: ink.text },
+											{ text: ` ${step.kind}`, ink: ink.dim },
+										],
+						};
+					}),
 				};
 
 	return {

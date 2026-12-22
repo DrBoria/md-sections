@@ -12,7 +12,8 @@ import type { ReportPair } from "@md-code/sections/default/report/model/types";
 import { defaultTokenize } from "@md-code/sections/default/report/PairBrowser/board/tokens";
 import type { PairTokenize } from "@md-code/sections/default/report/PairBrowser/board/tokens";
 import type { PairBoardView } from "@md-code/sections/default/report/PairBrowser/view";
-import { ConnectionsList } from "@md-code/sections/default/report/PairBrowser/styles";
+import { ConnectionsList, LegendLine, LegendRow } from "@md-code/sections/default/report/PairBrowser/styles";
+import { reasonOf } from "@md-code/sections/default/report/model/lanes/words";
 import React from "react";
 
 export interface PairBoardProps {
@@ -62,8 +63,13 @@ const namesByLine = (links: readonly MemberLink[], side: "left" | "right"): Read
 };
 
 /** One entry per DRAWN lane: `resolveLanes` may glue several links into one
- *  ribbon, and then the names of the whole run are joined with ";". */
-const connectionWords = (ribbons: readonly Ribbon[], links: readonly MemberLink[]): ConnectionWords[] => {
+ *  ribbon, and then the names of the whole run are joined with ";". The
+ *  `data-label` is the lane's REASON, never its rule word (§5.0). */
+const connectionWords = (
+	ribbons: readonly Ribbon[],
+	links: readonly MemberLink[],
+	reasons: ReadonlyMap<string, string> = new Map(),
+): ConnectionWords[] => {
 	const left = namesByLine(links, "left");
 	const right = namesByLine(links, "right");
 	const words: ConnectionWords[] = [];
@@ -90,10 +96,12 @@ const connectionWords = (ribbons: readonly Ribbon[], links: readonly MemberLink[
 		};
 		const a = named(rowsOf(columns[0]), left);
 		const b = named(rowsOf(columns[columns.length - 1]), right);
+		const baseId = ribbon.id.includes("#") ? ribbon.id.slice(0, ribbon.id.lastIndexOf("#")) : ribbon.id;
+		const label = reasons.get(ribbon.id) ?? reasons.get(baseId) ?? ribbon.label;
 		words.push({
 			id: ribbon.id,
 			tone: toneOf(ribbon.tone),
-			...(ribbon.label === undefined ? {} : { label: ribbon.label }),
+			...(label === undefined ? {} : { label }),
 			aNames: a.names,
 			aLines: a.lines,
 			bNames: b.names,
@@ -112,7 +120,6 @@ export const PairBoard = ({
 	view,
 	pair,
 	mode,
-	gutter,
 	revealed = false,
 	onReveal,
 	tokenize = defaultTokenize,
@@ -134,14 +141,49 @@ export const PairBoard = ({
 		const id = column ?? "";
 		return plainOf.has(id) ? [{ text }] : tokenize(text, paths.get(id));
 	};
-
-	const connections = connectionWords(adapted.ribbons, pair?.links?.[mode] ?? []);
+	const astLanes = pair?.analysis?.ast?.lanes ?? [];
+	const astRules = mode === "ast" ? new Map(astLanes.map((lane) => [lane.id, lane.rule])) : new Map<string, string>();
+	const astLegend = [...new Set(astRules.values())];
+	const reasons = new Map<string, string>();
+	const remember = (id: string | undefined, text: string): void => {
+		if (id !== undefined && text !== "") reasons.set(id, text);
+	};
+	for (const list of [pair?.connections, pair?.structureConnections, pair?.controlFlowConnections]) {
+		for (const conn of list ?? []) {
+			remember(
+				conn.connectionId,
+				reasonOf(
+					conn.leftName ?? "",
+					conn.rightName ?? "",
+					conn.tone === "differs" || conn.tone === "diff" ? "mismatch" : "match",
+					conn.x,
+				),
+			);
+		}
+	}
+	for (const lane of astLanes) {
+		remember(lane.id, reasonOf(lane.leftName ?? "", lane.rightName ?? "", lane.state, lane.x));
+	}
+	for (const links of Object.values(pair?.links ?? {})) {
+		for (const link of links) {
+			remember(
+				link.connectionId,
+				reasonOf(
+					link.leftName ?? "",
+					link.rightName ?? "",
+					link.tone === "differs" || link.tone === "diff" ? "mismatch" : "match",
+					link.x,
+				),
+			);
+		}
+	}
+	const connections = connectionWords(adapted.ribbons, pair?.links?.[mode] ?? [], reasons);
 
 	return (
 		<>
 			<CodeDiff
 				key={mode}
-				columns={adapted.columns}
+			columns={adapted.columns}
 				ribbons={adapted.ribbons}
 				corridors={corridors}
 				sync={view.sync}
@@ -154,6 +196,15 @@ export const PairBoard = ({
 				}
 				config={{ boardHeight: "68vh", fullMount: 120 }}
 			/>
+			{astLegend.length > 0 ? (
+				<LegendRow data-testid="pair-ast-legend" title={astLegend.join(", ")}>
+					{astLegend.map((rule) => (
+						<LegendLine key={rule} title={rule} data-rule={rule}>
+							{rule}
+						</LegendLine>
+					))}
+				</LegendRow>
+			) : null}
 			{/* What the board DRAWS, as data: a model reads the lanes here instead of
 			    measuring the arcs. Invisible, and out of the layout's way. */}
 			<ConnectionsList data-testid="pair-connections">

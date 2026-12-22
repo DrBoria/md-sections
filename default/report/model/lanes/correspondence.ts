@@ -9,9 +9,10 @@
 
 import type { ReportPair, ReportPairEnd } from "@md-code/sections/default/report/model/types";
 import { nameRangesOf } from "@md-code/sections/default/report/model/lanes/names";
-import { laneCaptionOf } from "@md-code/sections/default/report/model/lanes/words";
+import { reasonOfTone } from "@md-code/sections/default/report/model/lanes/words";
 import { segmentMarksOf } from "@md-code/sections/default/report/model/pair/marks";
 import type { RangedMark } from "@md-code/sections/default/report/model/pair/marks";
+import type { LinkTone } from "@md-code/sections/default/report/model/tone";
 
 /** The `pair` key a group's lanes live under. */
 export type LaneKey = "connections" | "structureConnections" | "controlFlowConnections";
@@ -27,14 +28,26 @@ export interface LaneConnection {
 	segments?: readonly { readonly left?: readonly (string | number)[]; readonly right?: readonly (string | number)[] }[];
 }
 
+/** One reason row of the middle column: the lane's id and the reason text. */
+export interface ReasonItem {
+	readonly id: string;
+	readonly text: string;
+}
+
 export const correspondencesOf = (
 	pair: ReportPair | null | undefined,
 	key: LaneKey = "connections",
-): { connections: LaneConnection[]; chosen: Set<string> } => {
+): { connections: LaneConnection[]; chosen: Set<string>; reasonItems: ReasonItem[] } => {
 	const chosen = new Set<string>();
 	const connections: LaneConnection[] = [];
+	const reasonItems: ReasonItem[] = [];
 
-	for (const conn of pair?.[key] ?? []) {
+	for (const [index, conn] of (pair?.[key] ?? []).entries()) {
+		const reason = reasonOfTone(conn.leftName ?? "", conn.rightName ?? "", conn.tone, conn.x);
+		if (reason === "") continue;
+		const reasonId = conn.connectionId === undefined || conn.connectionId === "" ? `reason:${index}` : conn.connectionId;
+		reasonItems.push({ id: reasonId, text: reason });
+		const middleEnd = { column: "2", items: [reasonId] };
 		const marks = conn.marks ?? [];
 		// A lane carries the RANGES it is about, so the board can underline the exact
 		// occurrence instead of washing the row. The signature lanes name rows and shared
@@ -49,11 +62,13 @@ export const correspondencesOf = (
 		//
 		// A segment with ONE side empty is green: the same arc, ending in an empty line.
 		const segments = Array.isArray(conn.segments) && conn.segments.length > 0 ? conn.segments : null;
-		// The builders emit `diff` for a one-sided member; the target board's contract theme
-		// names that green status `differs`.
-		const tone = conn.tone === "diff" ? "differs" : "same";
+		// The payload spells a one-sided member `diff`; older documents also carry the
+		// zone's own `differs`. Both name the green status, and every other value is a
+		// two-sided correspondence (`same`) — the reader is total so a wrong spelling
+		// can never silently paint a one-sided member red.
+		const tone: LinkTone = conn.tone === "diff" || conn.tone === "differs" ? "differs" : "same";
 		// The state a two-ended lane without a label states: what its tone says it is.
-		const bothSides = tone === "differs" ? "differs" : "same";
+		const bothSides: LinkTone = tone === "differs" ? "differs" : "same";
 		if (segments !== null) {
 			// ONE RIBBON, ONLY ITS OWN RANGES. A segment covers its own rows, so its ribbon
 			// must carry ONLY the ranges written on those rows — and its twins WITHIN that
@@ -63,20 +78,21 @@ export const correspondencesOf = (
 			// the segment's own left[k]↔right[k], so the shared plateau stays one wide block
 			// while each row's chain is exact.
 			const perSegment = segmentMarksOf(laneMarks, segments);
-			segments.forEach((segment, index) => {
+			segments.forEach((segment, segmentIndex) => {
 				// ONE LANE, ONE LABEL. Every ribbon of the lane carries the SAME label text,
 				// so no segment after the first is an anonymous thin ribbon.
-				const id = segments.length === 1 ? conn.connectionId : `${conn.connectionId}#${index + 1}`;
+				const id = segments.length === 1 ? conn.connectionId : `${conn.connectionId}#${segmentIndex + 1}`;
 				// A one-sided member keeps only the end it has: one end is what tells the
 				// board to draw the arc into an empty line instead of a corridor.
-				const ends = [
+				const sideEnds = [
 					{ column: "0", items: segment.left ?? [] },
 					{ column: "1", items: segment.right ?? [] },
 				].filter((end) => end.items.length > 0);
 				// A segment with no end at all has nothing to draw: no ribbon, no caption.
-				if (ends.length === 0) return;
-				connections.push({ id, tone, label: laneCaptionOf(conn.label, ends, bothSides), ends, marks: perSegment[index] ?? [] });
-				for (const end of ends) for (const item of end.items) chosen.add(`${end.column}\u0000${item}`);
+				if (sideEnds.length === 0) return;
+				const ends = [...sideEnds, middleEnd];
+				connections.push({ id, tone, label: null, ends, marks: perSegment[segmentIndex] ?? [] });
+				for (const end of sideEnds) for (const item of end.items) chosen.add(`${end.column}\u0000${item}`);
 			});
 			continue;
 		}
@@ -92,15 +108,16 @@ export const correspondencesOf = (
 			a.twin = { column: b.column, line: b.line, from: b.from, to: b.to };
 			b.twin = { column: a.column, line: a.line, from: a.from, to: a.to };
 		}
+		const sideEnds = (conn.ends ?? []).map((end) => ({ column: end.column, items: end.items }));
 		connections.push({
 			id: conn.connectionId,
 			tone,
-			label: laneCaptionOf(conn.label, conn.ends ?? [], bothSides),
-			ends: (conn.ends ?? []).map((end) => ({ column: end.column, items: end.items })),
+			label: null,
+			ends: [...sideEnds, middleEnd],
 			marks: laneMarks,
 		});
-		for (const end of conn.ends ?? []) for (const id of end.items) chosen.add(`${end.column}\u0000${id}`);
+		for (const end of sideEnds) for (const id of end.items) chosen.add(`${end.column}\u0000${id}`);
 	}
 
-	return { connections, chosen };
+	return { connections, chosen, reasonItems };
 };

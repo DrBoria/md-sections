@@ -144,6 +144,11 @@ export interface PaintedItem {
 export interface PaintedColumn {
 	id: string;
 	kind?: "items";
+	/** The column's header word, when the board states its own (the snapshot
+	 *  columns, the match/criteria column). Absent = the mode's middle word. */
+	title?: string;
+	/** false keeps every row of this column (nothing folded). */
+	fold?: boolean;
 	mirrored: boolean;
 	items: readonly PaintedItem[];
 	/** Share of the free width, in `fr`. */

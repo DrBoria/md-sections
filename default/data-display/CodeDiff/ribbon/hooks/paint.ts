@@ -12,19 +12,17 @@ import { sceneOf } from "@md-code/sections/default/data-display/CodeDiff/ribbon/
 import type { PaintedExtent } from "@md-code/sections/default/data-display/CodeDiff/ribbon/scene";
 import { commitScene } from "@md-code/sections/default/data-display/CodeDiff/ribbon/svg";
 import type { RibbonContext } from "@md-code/sections/default/data-display/CodeDiff/ribbon/context";
-import type { ThemeInterface } from "@md-code/styles/types";
 
 /**
  * Imperative paint of the backdrop: the scene (ribbon-scene) decides the washes
  * and lanes; this hook only commits them to the SVG. A focused chain is painted
- * in ONE uniform hot shade everywhere — bands, connectors, captions — never
- * stacked, never partial. The live DOM is measured every paint, so a
- * reveal/fold can never leave a ribbon pointing at a stale (or empty) position.
+ * in ONE uniform hot shade everywhere — rows and connectors — never stacked,
+ * never partial. The live DOM is measured every paint, so a reveal/fold can
+ * never leave a ribbon pointing at a stale (or empty) position.
  */
 export interface RibbonPaintArgs extends Omit<RibbonContext, "columnBoxes" | "lookup" | "rowBoxes" | "foldsOf"> {
 	readonly root: RefObject<HTMLDivElement | null>;
 	readonly layer: RefObject<SVGSVGElement | null>;
-	readonly theme: ThemeInterface;
 	readonly bandGap: number;
 	/** Bumped whenever the content/size changes, so paint re-runs after a reveal. */
 	readonly revision: number;
@@ -39,7 +37,6 @@ export const useRibbonPaint = ({
 	columns,
 	ribbons,
 	tone,
-	theme,
 	rowHeight,
 	bandGap,
 	hotRibbon,
@@ -50,7 +47,6 @@ export const useRibbonPaint = ({
 }: RibbonPaintArgs): (() => void) => {
 	const hintLayer = useRef<SVGGElement | null>(null);
 	const blockLayer = useRef<SVGGElement | null>(null);
-	const captionLayer = useRef<SVGGElement | null>(null);
 
 	const paint = useCallback((): void => {
 		const svg = layer.current;
@@ -78,16 +74,14 @@ export const useRibbonPaint = ({
 		const scene = sceneOf(ctx);
 		const layers = commitScene({
 			svg,
-			layers: { hints: hintLayer.current, blocks: blockLayer.current, captions: captionLayer.current },
+			layers: { hints: hintLayer.current, blocks: blockLayer.current },
 			scene,
 			ctx,
-			theme,
 		});
 		hintLayer.current = layers.hints;
 		blockLayer.current = layers.blocks;
-		captionLayer.current = layers.captions;
 		onExtent?.(scene.extent);
-	}, [root, layer, columns, ribbons, tone, theme, rowHeight, bandGap, hotRibbon, hotBlock, hotRows, onExtent]);
+	}, [root, layer, columns, ribbons, tone, rowHeight, bandGap, hotRibbon, hotBlock, hotRows, onExtent]);
 
 	// Paint after every commit (hover, pick, reveal) and whenever the layout
 	// revision bumps. Reading the live DOM inside paint makes this race-free.

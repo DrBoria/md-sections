@@ -1,9 +1,11 @@
 // ── THE SNAPSHOT ENGINE ─────────────────────────────────────────────────────
 //
-// A report that compares what a framework BUILDS from a component — the html
-// tree, the screen-reader reading, the resolved CSS — brings this engine: five
-// columns, the middle one a match, and the CSS comparison a matcher rule the
-// section cannot own, so the report hands its own comparator in (`SnapshotDeps`).
+// The five-column board a pair draws from its snapshots: code · html snapshot ·
+// match · html snapshot · code. The snapshot columns are the rendered tree each
+// side builds (`pair.snapshots`); the match column states what two rows share;
+// the code columns mark the span the codec reported for every element — the
+// board never searches a line for a name. A pair without snapshots returns null
+// and the caller falls back to the two-column link board.
 //
 // Importing `@md-code/sections/report` alone leaves every byte in
 // `model/pair/snapshot/` out of the bundle.

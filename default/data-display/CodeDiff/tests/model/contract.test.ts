@@ -127,13 +127,15 @@ describe("the ribbon is ONE entity", () => {
 		expect(Math.max(...oppYs) - Math.min(...oppYs)).toBeLessThanOrEqual(2);
 	});
 
-	it("the waist shifts only the middle; the row coverage stays on the rows", () => {
-		const natural = measure(chain, two);
-		const shifted = measure(chain, two, 90);
+	it("a slot shift moves the corridor band; the strip stays on its rows", () => {
+		const labelled: Ribbon = { ...chain, label: "dup" };
+		const natural = measure(labelled, two);
+		const shifted = measure(labelled, two, 90);
 		const ysN = ysOf(natural?.connectors[0]?.path ?? "");
 		const ysS = ysOf(shifted?.connectors[0]?.path ?? "");
 		expect(Math.min(...ysN)).toBe(Math.min(...ysS)); // top row edge unchanged
-		expect(Math.max(...ysS)).toBeGreaterThan(Math.max(...ysN)); // plateau moved down
+		expect(Math.max(...ysN)).toBe(Math.max(...ysS)); // bottom row edge unchanged
+		expect((shifted?.box?.top ?? 0) - (natural?.box?.top ?? 0)).toBeCloseTo(90, 6);
 	});
 
 	it("the scene emits no band elements, standing or hot", () => {
@@ -143,29 +145,26 @@ describe("the ribbon is ONE entity", () => {
 		}
 	});
 
-	it("the caption rides the plateau inside the corridor box", () => {
+	it("the corridor box is the allocated band inside the corridor", () => {
 		const labelled: Ribbon = { ...chain, label: "dup" };
 		const shape = measure(labelled, two, 40);
-		expect(shape?.caption).not.toBeNull();
-		expect(shape?.box).not.toBeNull();
-		const cap = shape?.caption;
-		const road = shape?.box;
-		if (cap && road) {
-			expect(cap.y).toBeGreaterThanOrEqual(road.top);
-			expect(cap.y).toBeLessThanOrEqual(road.bottom + 2);
+		const box = shape?.box;
+		expect(box).not.toBeNull();
+		if (box) {
+			expect(box.left).toBe(100); // corridor left edge
+			expect(box.right).toBe(200); // corridor right edge
+			expect(box.bottom - box.top).toBeCloseTo(16, 6); // the labelled band thickness
+			expect((box.top + box.bottom) / 2).toBeCloseTo(8 + 40, 6); // natural centre + shift
 		}
 	});
 
-	it("a labeled lane is ALWAYS captioned, even when measured thin (L2: no unlabeled red)", () => {
-		// OLD: a thin slot dropped the caption and kept the label as a <title>
-		// tooltip (the mandate-violating degradation). NEW: a labeled lane always
-		// paints its caption — only a label that is null BY DATA stays unlabeled,
-		// because the packer now grows the band instead of dropping captions.
+	it("a labelled lane paints only its strip: the label is data, never text", () => {
 		const labelled: Ribbon = { ...chain, label: "dup-name" };
 		const shape = measureRibbon({ ribbon: labelled, columns, lookup: two, rowHeight: ROW, thickness: 3 });
-		expect(shape?.caption).not.toBeNull();
 		expect(shape?.label).toBe("dup-name");
 		const group = ribbonGroup({ shape: shape!, fill: "rgb(1, 2, 3)", hot: false });
 		expect(group.querySelectorAll("path").length).toBe(1);
+		expect(group.querySelectorAll("text").length).toBe(0);
+		expect(group.querySelectorAll("title").length).toBe(0);
 	});
 });
