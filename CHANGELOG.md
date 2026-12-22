@@ -5,6 +5,12 @@ All notable changes to `@md-code/sections` are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.7] - 2026-12-22
+
+### Changed
+
+- Dependency `@md-code/components` `^0.0.6` (Next.js and recharts security updates), `@md-code/utils` `^0.0.5`, `@md-code/styles` `^0.0.3`.
+
 ## [0.0.6] - 2026-12-22
 
 ### Fixed
