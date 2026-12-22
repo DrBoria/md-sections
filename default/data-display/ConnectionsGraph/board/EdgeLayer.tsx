@@ -156,13 +156,13 @@ const Marker = ({ id, color, dim }: { id: string; color: string; dim: boolean })
 );
 
 // One cross marker («×», two crossing strokes): the END MARK of a forbidden
-// pair, worn in place of the arrowhead. Same box as the arrowhead and its
-// centre (`refX` 5) so it straddles the line's end where the tip sat before.
+// pair, worn in place of the arrowhead. Same box as the arrowhead, shifted a
+// little off the line's end so the whole cross sits outside the box edge.
 const Cross = ({ id, color, dim }: { id: string; color: string; dim: boolean }): ReactElement => (
 	<marker
 		id={id}
 		viewBox="0 0 10 10"
-		refX="5"
+		refX="10"
 		refY="5"
 		markerWidth="7"
 		markerHeight="7"
